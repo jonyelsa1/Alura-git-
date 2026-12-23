@@ -1,5 +1,8 @@
 package dev.lanzador.tablet.ui.common
 
+import dev.lanzador.tablet.data.PLIEGUE_ORANGE
+import dev.lanzador.tablet.ui.theme.LocalPliegueAccent
+import dev.lanzador.tablet.ui.theme.pliegueGradient
 import android.graphics.Bitmap
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -88,10 +91,15 @@ fun makeBackdrop(style: LauncherStyle, mode: WallpaperMode, photo: String?, size
 @Composable
 fun WallpaperLayer(style: LauncherStyle, mode: WallpaperMode, backdrop: Backdrop, modifier: Modifier = Modifier) {
     val image = backdrop.image
+    // El fondo de Pliegue es un degradado del color elegido: se dibuja en vivo para que cambie al momento.
+    val live = style == LauncherStyle.PLIEGUE && mode == WallpaperMode.STYLE
     when {
         mode == WallpaperMode.SYSTEM -> Unit
-        image != null -> Image(image, contentDescription = null, modifier = modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-        else -> Canvas(modifier.fillMaxSize()) { drawStyleWallpaper(style) }
+        image != null && !live -> Image(image, contentDescription = null, modifier = modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+        else -> {
+            val accent = LocalPliegueAccent.current
+            Canvas(modifier.fillMaxSize()) { drawStyleWallpaper(style, accent) }
+        }
     }
 }
 
@@ -189,12 +197,12 @@ private fun blurLine(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int, horiz
 
 // ---------- Fondos de cada estilo, dibujados en proporción a la ventana ----------
 
-fun DrawScope.drawStyleWallpaper(style: LauncherStyle) = when (style) {
+fun DrawScope.drawStyleWallpaper(style: LauncherStyle, pliegue: Color = Color(PLIEGUE_ORANGE)) = when (style) {
     LauncherStyle.CRISTAL -> cristalWallpaper()
     LauncherStyle.EXPRESIVO -> expresivoWallpaper()
     LauncherStyle.BENTO -> bentoWallpaper()
     LauncherStyle.ENFOQUE -> enfoqueWallpaper()
-    LauncherStyle.PLIEGUE -> drawRect(Brush.verticalGradient(listOf(Color(0xFFEA962F), Color(0xFFDB8527))))
+    LauncherStyle.PLIEGUE -> drawRect(pliegueGradient(pliegue))
 }
 
 private fun DrawScope.glow(color: Color, cx: Float, cy: Float, radius: Float, strength: Float = 1f) {

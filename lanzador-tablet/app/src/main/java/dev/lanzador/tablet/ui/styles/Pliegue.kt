@@ -24,6 +24,31 @@ import dev.lanzador.tablet.data.WeatherPlace
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+import dev.lanzador.tablet.ui.SystemPage
+import dev.lanzador.tablet.ui.common.formatAlarm
+import dev.lanzador.tablet.ui.theme.LocalPliegueAccent
+import dev.lanzador.tablet.ui.theme.PliegueColors
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -51,7 +76,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,7 +83,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -154,7 +177,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as JavaTextStyle
 import java.util.Locale
 
-private val Orange = Color(0xFFEA962F)
+/** Color de fondo elegido (naranja salvo que se cambie en el panel de la rueda). */
+private val Orange: Color @Composable @ReadOnlyComposable get() = LocalPliegueAccent.current
 private val Ink = Color(0xFF1A1208)
 private val Black = Color(0xFF0E0E0E)
 private val Line = Color(0x401A1208)
@@ -180,6 +204,12 @@ val LocalPickingSlot = staticCompositionLocalOf<Int?> { null }
 /** Abre el selector de app para el cuadro indicado. */
 private val LocalPickSlot = staticCompositionLocalOf<(Int?) -> Unit> { {} }
 
+/** Panel «Ajustes del tema» abierto al empezar (solo lo usan las capturas de prueba). */
+val LocalThemePanelOpen = staticCompositionLocalOf { false }
+
+/** Abre el panel «Ajustes del tema» (la rueda de Inicio). */
+private val LocalOpenTheme = staticCompositionLocalOf<() -> Unit> { {} }
+
 private val locale: Locale get() = Locale.getDefault()
 
 /**
@@ -193,22 +223,28 @@ fun PliegueHome(state: HomeState, actions: LauncherActions, nav: HomeNav, landsc
     var tab by rememberSaveable { mutableStateOf(start) }
     val startPicking = LocalPickingSlot.current
     var picking by rememberSaveable { mutableStateOf(startPicking) }
-    LaunchedEffect(state.homePresses) { if (state.homePresses > 0) { tab = PliegueTab.INICIO; picking = null } }
-    CompositionLocalProvider(LocalContentColor provides Ink, LocalPickSlot provides { picking = it }) {
+    val startTheme = LocalThemePanelOpen.current
+    var theme by rememberSaveable { mutableStateOf(startTheme) }
+    LaunchedEffect(state.homePresses) { if (state.homePresses > 0) { tab = PliegueTab.INICIO; picking = null; theme = false } }
+    val swipe = Modifier.tabSwipe(state.settings.pliegueGestures && picking == null && !theme) { step ->
+        tab = PliegueTab.entries[(tab.ordinal + step).coerceIn(0, PliegueTab.entries.size - 1)]
+    }
+    CompositionLocalProvider(LocalContentColor provides Ink, LocalPickSlot provides { picking = it }, LocalOpenTheme provides { theme = true }) {
         if (landscape) {
             DesignCanvas(1280.dp, 744.dp) {
-                Column(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().then(swipe)) {
                     Header(state, actions, nav, tab, landscape = true, Modifier.fillMaxWidth().height(290.dp))
                     Box(Modifier.weight(1f).fillMaxWidth().padding(start = 52.dp, end = 52.dp, top = 22.dp, bottom = 12.dp)) {
                         TabContent(state, actions, nav, tab, landscape = true)
                     }
                     NavBar(tab, { tab = it }, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 14.dp).width(820.dp).height(92.dp))
                 }
+                ThemePanel(theme, state, actions, nav, landscape = true) { theme = false }
                 picking?.let { slot -> TilePicker(state, slot, landscape = true, onPick = { actions.replaceFavorite(slot, it); picking = null }, onClose = { picking = null }) }
             }
         } else {
             DesignCanvas(800.dp, 1224.dp) {
-                Column(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().then(swipe)) {
                     val headerHeight by animateDpAsState(if (tab == PliegueTab.INICIO) 490.dp else 400.dp, label = "cabecera")
                     Header(state, actions, nav, tab, landscape = false, Modifier.fillMaxWidth().height(headerHeight))
                     Box(Modifier.weight(1f).fillMaxWidth().padding(start = 40.dp, end = 40.dp, top = 24.dp, bottom = 12.dp)) {
@@ -216,6 +252,7 @@ fun PliegueHome(state: HomeState, actions: LauncherActions, nav: HomeNav, landsc
                     }
                     NavBar(tab, { tab = it }, Modifier.padding(start = 28.dp, end = 28.dp, bottom = 18.dp).fillMaxWidth().height(100.dp))
                 }
+                ThemePanel(theme, state, actions, nav, landscape = false) { theme = false }
                 picking?.let { slot -> TilePicker(state, slot, landscape = false, onPick = { actions.replaceFavorite(slot, it); picking = null }, onClose = { picking = null }) }
             }
         }
@@ -250,13 +287,30 @@ private fun Header(state: HomeState, actions: LauncherActions, nav: HomeNav, tab
                 }
             }
         }
-        val dateRow = @Composable {
+        val alarm = state.nextAlarmMillis
+        val alarmChip = @Composable {
+            if (alarm != null) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(18.dp)).widgetClick(onClickLabel = "Ver alarmas", onClick = actions::openClock).padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Alarm, null, Modifier.size(24.dp), tint = Orange)
+                    Spacer(Modifier.width(8.dp))
+                    Text(formatAlarm(alarm, is24).uppercase(locale), style = m(20.sp, 600, Color.White), maxLines = 1)
+                }
+            }
+        }
+        val dateRow = @Composable { withAlarm: Boolean ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Event, null, Modifier.size(30.dp), tint = Color.White)
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.width(2.dp).height(32.dp).background(Color.White))
                 Spacer(Modifier.width(12.dp))
                 Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale)).uppercase(locale), style = m(21.sp, 400, Color.White), maxLines = 1)
+                if (withAlarm && alarm != null) {
+                    Spacer(Modifier.width(22.dp))
+                    alarmChip()
+                }
             }
         }
         val clock = @Composable { size: TextUnit ->
@@ -271,7 +325,10 @@ private fun Header(state: HomeState, actions: LauncherActions, nav: HomeNav, tab
             Row(Modifier.fillMaxSize().padding(start = 56.dp, top = 24.dp, end = curl * 0.7f, bottom = 28.dp)) {
                 left(Modifier.weight(1f).fillMaxHeight())
                 Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
-                    dateRow()
+                    // En horizontal la alarma va encima de la fecha para no quitarle sitio al nombre.
+                    alarmChip()
+                    if (alarm != null) Spacer(Modifier.height(6.dp))
+                    dateRow(false)
                     clock(112.sp)
                 }
             }
@@ -281,7 +338,7 @@ private fun Header(state: HomeState, actions: LauncherActions, nav: HomeNav, tab
                 // En vertical, el reloj solo va en Inicio; las otras pestañas usan la cabecera para lo suyo.
                 if (tab == PliegueTab.INICIO) {
                     Spacer(Modifier.weight(1f))
-                    dateRow()
+                    dateRow(true)
                     clock(112.sp)
                 }
             }
@@ -292,6 +349,10 @@ private fun Header(state: HomeState, actions: LauncherActions, nav: HomeNav, tab
 /** Página negra con la esquina inferior derecha doblada hacia fuera. */
 @Composable
 private fun CurlBackground(modifier: Modifier, extendTop: Dp, curlWidth: Dp) {
+    val accent = Orange
+    val flapColors = remember(accent) {
+        arrayOf(0f to lerp(accent, Color.Black, 0.26f), 0.35f to lerp(accent, Color.Black, 0.05f), 0.75f to lerp(accent, Color.White, 0.25f), 1f to lerp(accent, Color.White, 0.42f))
+    }
     Canvas(modifier) {
         val w = size.width
         val h = size.height
@@ -329,7 +390,7 @@ private fun CurlBackground(modifier: Modifier, extendTop: Dp, curlWidth: Dp) {
         drawPath(
             flap,
             Brush.linearGradient(
-                0f to Color(0xFFB2611A), 0.35f to Color(0xFFE08A2A), 0.75f to Color(0xFFF3B263), 1f to Color(0xFFF7C988),
+                *flapColors,
                 start = mid, end = Offset(w - cw * 0.12f, h * 0.98f),
             ),
         )
@@ -575,10 +636,141 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: 
 
 @Composable
 private fun Gear(nav: HomeNav) {
-    Box(Modifier.size(52.dp).clip(CircleShape).widgetClick(onClickLabel = "Cambiar estilo", onClick = nav.openStylePicker), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.Settings, "Cambiar estilo", Modifier.size(34.dp), tint = Ink)
+    val open = LocalOpenTheme.current
+    Box(Modifier.size(52.dp).clip(CircleShape).widgetClick(onClickLabel = "Ajustes del tema", onClick = open), contentAlignment = Alignment.Center) {
+        Icon(Icons.Rounded.Settings, "Ajustes del tema", Modifier.size(34.dp), tint = Ink)
     }
 }
+
+/** Deslizar a la izquierda o a la derecha cambia de pestaña (paso +1 o −1). */
+@Composable
+private fun Modifier.tabSwipe(enabled: Boolean, onSwipe: (Int) -> Unit): Modifier {
+    val callback by rememberUpdatedState(onSwipe)
+    val threshold = with(LocalDensity.current) { 70.dp.toPx() }
+    return pointerInput(enabled) {
+        if (!enabled) return@pointerInput
+        var total = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { total = 0f },
+            onDragCancel = { total = 0f },
+            onDragEnd = {
+                when {
+                    total < -threshold -> callback(1)
+                    total > threshold -> callback(-1)
+                }
+            },
+        ) { change, amount ->
+            total += amount
+            change.consume()
+        }
+    }
+}
+
+/** El panel de la rueda, como en el móvil: colores, barra de Android y gestos. */
+@Composable
+private fun ThemePanel(open: Boolean, state: HomeState, actions: LauncherActions, nav: HomeNav, landscape: Boolean, onClose: () -> Unit) {
+    BackHandler(enabled = open, onBack = onClose)
+    val noRipple = remember { MutableInteractionSource() }
+    AnimatedVisibility(open, enter = fadeIn(), exit = fadeOut()) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)).clickable(noRipple, null, onClick = onClose))
+    }
+    AnimatedVisibility(open, enter = slideInHorizontally { -it }, exit = slideOutHorizontally { -it }) {
+        val s = state.settings
+        val accent = Orange
+        val circle = if (landscape) 58.dp else 78.dp
+        val panelMod = if (landscape) Modifier.width(470.dp).fillMaxHeight() else Modifier.width(500.dp)
+        val close = @Composable { mod: Modifier ->
+            Box(mod.size(64.dp).clip(CircleShape).widgetClick(onClickLabel = "Cerrar", onClick = onClose), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Close, "Cerrar", Modifier.size(40.dp), tint = Ink)
+            }
+        }
+        Row {
+          Box {
+            Column(
+                panelMod.background(PanelBg).clickable(noRipple, null) {}
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(start = 26.dp, end = 30.dp, top = if (landscape) 22.dp else 48.dp, bottom = 26.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("AJUSTES DEL TEMA", style = m(if (landscape) 30.sp else 36.sp, 800, Color.Black), maxLines = 1, modifier = Modifier.verticalText())
+                    Spacer(Modifier.weight(1f))
+                    Column(verticalArrangement = Arrangement.spacedBy(if (landscape) 14.dp else 22.dp)) {
+                        PliegueColors.chunked(2).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(if (landscape) 26.dp else 34.dp)) {
+                                row.forEach { (name, color) ->
+                                    val chosen = color.toArgb() == accent.toArgb()
+                                    Box(
+                                        Modifier.size(circle).clip(CircleShape)
+                                            .then(if (chosen) Modifier.background(color) else Modifier.border(4.dp, color, CircleShape))
+                                            .widgetClick(onClickLabel = "Fondo $name") { actions.updateSettings { it.copy(pliegueColor = color.toArgb()) } }
+                                            .semantics { contentDescription = name; selected = chosen },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(if (landscape) 18.dp else 34.dp))
+                ThemeSwitch(
+                    if (s.fullScreen) "Barra apagada" else "Barra encendida",
+                    if (s.fullScreen) "Toca para activar" else "Toca para quitar",
+                    checked = !s.fullScreen, accent = accent,
+                ) { actions.updateSettings { it.copy(fullScreen = !it.fullScreen) } }
+                ThemeSwitch(
+                    if (s.pliegueGestures) "Gestos encendidos" else "Gestos apagados",
+                    if (s.pliegueGestures) "Toca para quitar" else "Toca para activar",
+                    checked = s.pliegueGestures, accent = accent,
+                ) { actions.updateSettings { it.copy(pliegueGestures = !it.pliegueGestures) } }
+                Spacer(Modifier.height(if (landscape) 14.dp else 26.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PanelButton("Otro estilo", Modifier.weight(1f)) { onClose(); nav.openStylePicker() }
+                    PanelButton("Más ajustes", Modifier.weight(1f)) { onClose(); nav.openSettings() }
+                }
+            }
+            // En vertical, a la derecha del panel queda la cabecera negra: la X va dentro, arriba.
+            if (!landscape) close(Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp, end = 10.dp))
+          }
+            if (landscape) {
+                Box(Modifier.weight(1f).align(Alignment.CenterVertically), contentAlignment = Alignment.Center) { close(Modifier) }
+            }
+        }
+    }
+}
+
+private val PanelBg = Color(0xFFFAF5FB)
+
+@Composable
+private fun ThemeSwitch(title: String, hint: String, checked: Boolean, accent: Color, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).widgetClick(onClickLabel = hint, onClick = onToggle).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title.uppercase(locale), style = m(19.sp, 800, Color.Black), maxLines = 1)
+            Text(hint, style = m(16.sp, 500, Color(0xFF8A8A8A)), maxLines = 1)
+        }
+        // Interruptor dibujado a mano: toda la fila responde al toque.
+        val knob by animateDpAsState(if (checked) 30.dp else 4.dp, label = "interruptor")
+        Box(Modifier.size(64.dp, 38.dp).clip(RoundedCornerShape(19.dp)).background(if (checked) accent else Color(0xFFDDDCE6))) {
+            Box(Modifier.offset(x = knob, y = 4.dp).size(30.dp).shadow(2.dp, CircleShape).clip(CircleShape).background(Color.White))
+        }
+    }
+}
+
+@Composable
+private fun PanelButton(text: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.height(48.dp).clip(RoundedCornerShape(24.dp)).background(Black).widgetClick(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(text.uppercase(locale), style = m(15.sp, 700, Color.White), maxLines = 1) }
+}
+
+/** Texto girado 90° que ocupa en el diseño lo que ocupa girado. */
+private fun Modifier.verticalText() = layout { measurable, _ ->
+    val p = measurable.measure(Constraints())
+    layout(p.height, p.width) { p.place(-(p.width - p.height) / 2, (p.width - p.height) / 2) }
+}.graphicsLayer { rotationZ = -90f }
 
 @Composable
 private fun Inicio(state: HomeState, actions: LauncherActions, nav: HomeNav, landscape: Boolean) {
@@ -608,18 +800,19 @@ private fun DeviceInfoPanel(state: HomeState, actions: LauncherActions, modifier
     Column(modifier) {
         SectionTitle("Info de la tablet", trailing = trailing)
         Spacer(Modifier.height(12.dp))
-        InfoLine(Icons.Rounded.TabletAndroid, "Modelo", i.model.ifBlank { "—" })
-        InfoLine(Icons.Rounded.Android, "Versión de Android", i.android.ifBlank { "—" })
-        InfoLine(Icons.Rounded.Memory, "CPU", i.cpu.ifBlank { "—" })
-        InfoLine(Icons.Rounded.DeveloperBoard, "RAM", if (i.ramTotalGb > 0) "%.2fGB / %.2fGB".format(locale, i.ramUsedGb, i.ramTotalGb) else "—")
-        InfoLine(Icons.Rounded.Storage, "Almacenamiento", if (i.storageTotalGb > 0) "%.0fGB / %.0fGB".format(locale, i.storageUsedGb, i.storageTotalGb) else "—")
+        val about = { actions.openSystemPage(SystemPage.DEVICE_INFO) }
+        InfoLine(Icons.Rounded.TabletAndroid, "Modelo", i.model.ifBlank { "—" }, about)
+        InfoLine(Icons.Rounded.Android, "Versión de Android", i.android.ifBlank { "—" }, about)
+        InfoLine(Icons.Rounded.Memory, "CPU", i.cpu.ifBlank { "—" }, about)
+        InfoLine(Icons.Rounded.DeveloperBoard, "RAM", if (i.ramTotalGb > 0) "%.2fGB / %.2fGB".format(locale, i.ramUsedGb, i.ramTotalGb) else "—") { actions.openSystemPage(SystemPage.APPS) }
+        InfoLine(Icons.Rounded.Storage, "Almacenamiento", if (i.storageTotalGb > 0) "%.0fGB / %.0fGB".format(locale, i.storageUsedGb, i.storageTotalGb) else "—") { actions.openSystemPage(SystemPage.STORAGE) }
         InfoLine(Icons.Rounded.BatteryStd, "Batería", state.battery?.let { "${it.level}%" + if (it.charging) " · cargando" else "" } ?: "—") { actions.quick(QuickAction.BATTERY) }
     }
 }
 
 @Composable
 private fun InfoLine(icon: ImageVector, label: String, value: String, onClick: (() -> Unit)? = null) {
-    Column(if (onClick != null) Modifier.widgetClick(onClick = onClick) else Modifier) {
+    Column(if (onClick != null) Modifier.widgetClick(onClickLabel = "Abrir $label en Ajustes", onClick = onClick) else Modifier) {
         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, Modifier.size(22.dp), tint = Ink)
             Spacer(Modifier.width(14.dp))
@@ -939,6 +1132,7 @@ private fun Vinyl(media: MediaInfo?, size: Dp) {
         }
     }
     val art = media?.art
+    val accent = Orange
     Box(Modifier.size(size)) {
         Box(Modifier.fillMaxSize().padding(size * 0.04f).graphicsLayer { rotationZ = angle }) {
             Canvas(Modifier.fillMaxSize()) {
@@ -950,7 +1144,7 @@ private fun Vinyl(media: MediaInfo?, size: Dp) {
                     g += r * 0.035f
                 }
                 drawCircle(Color.White.copy(alpha = 0.85f), r, style = Stroke(2.dp.toPx()))
-                if (art == null) drawCircle(Orange, r * 0.40f)
+                if (art == null) drawCircle(accent, r * 0.40f)
             }
             if (art != null) {
                 Image(art, null, Modifier.align(Alignment.Center).fillMaxSize(0.80f).clip(CircleShape), contentScale = ContentScale.Crop)
@@ -977,7 +1171,7 @@ private fun Vinyl(media: MediaInfo?, size: Dp) {
             drawLine(Color(0xFF3A3A3A), pivot, head, 5.dp.toPx(), cap = StrokeCap.Round)
             drawLine(Color(0xFF3A3A3A), head, Offset(head.x - r * 0.06f, head.y + r * 0.10f), 9.dp.toPx(), cap = StrokeCap.Round)
             drawCircle(Ink, r * 0.085f, pivot)
-            drawCircle(Orange, r * 0.085f, pivot, style = Stroke(4.dp.toPx()))
+            drawCircle(accent, r * 0.085f, pivot, style = Stroke(4.dp.toPx()))
         }
     }
 }
@@ -1030,8 +1224,8 @@ private fun Tiempo(state: HomeState, actions: LauncherActions, nav: HomeNav, lan
             Spacer(Modifier.height(12.dp))
             if (second != null) SecondPlaceCard(second, state.weather2)
             val fmt = DateTimeFormatter.ofPattern("EEE d/MM", locale)
-            // En horizontal caben tres tarjetas: con segundo lugar se enseñan dos días.
-            w.data.daily.drop(1).take(if (second != null && landscape) 2 else 3).forEach { day ->
+            // Caben tres tarjetas: con segundo lugar se enseñan dos días.
+            w.data.daily.drop(1).take(if (second != null) 2 else 3).forEach { day ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).height(66.dp).clip(RoundedCornerShape(16.dp)).background(Card), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.width(84.dp).fillMaxHeight().background(Black), contentAlignment = Alignment.Center) {
                         Icon(weatherIcon(day.code, true), null, Modifier.size(32.dp), tint = Color.White)
@@ -1083,6 +1277,7 @@ private fun WorldMap(place: WeatherPlace?, second: WeatherPlace?, actions: Launc
         Box(Modifier.fillMaxWidth().aspectRatio(MAP_W / MAP_H)) {
             Image(painterResource(R.drawable.mapamundi), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
             if (place != null) {
+                val accent = Orange
                 Canvas(Modifier.fillMaxSize()) {
                     fun at(p: WeatherPlace) = Offset(
                         ((p.longitude + 180.0) / 360.0 * size.width).toFloat(),
@@ -1100,7 +1295,7 @@ private fun WorldMap(place: WeatherPlace?, second: WeatherPlace?, actions: Launc
                         drawCircle(Color.White, 6.dp.toPx(), t)
                         drawCircle(Ink, 6.dp.toPx(), t, style = Stroke(2.dp.toPx()))
                     }
-                    drawCircle(Orange, 6.dp.toPx(), o)
+                    drawCircle(accent, 6.dp.toPx(), o)
                     drawCircle(Color.White, 6.dp.toPx(), o, style = Stroke(2.dp.toPx()))
                 }
             }
@@ -1108,7 +1303,7 @@ private fun WorldMap(place: WeatherPlace?, second: WeatherPlace?, actions: Launc
         if (place != null) {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (second != null) {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(Orange))
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(Orange).border(1.5.dp, Ink, CircleShape))
                     Text(" ${place.name}   ", style = m(13.sp, 700), maxLines = 1)
                     Box(Modifier.size(10.dp).clip(CircleShape).background(Color.White).border(1.5.dp, Ink, CircleShape))
                     Text(" ${second.name}", style = m(13.sp, 700), maxLines = 1)

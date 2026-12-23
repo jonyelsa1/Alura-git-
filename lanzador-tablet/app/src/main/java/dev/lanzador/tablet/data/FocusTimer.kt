@@ -52,6 +52,22 @@ object FocusTimer {
         if (!prefs.timer.value.running) reset(context)
     }
 
+    /**
+     * Android borra las alarmas al reiniciar. Al volver al launcher se vuelve a
+     * programar el aviso o, si la hora de fin ya pasó, se da por terminado
+     * (antes se quedaba marcando 0:00 para siempre).
+     */
+    fun sync(context: Context, now: Long = System.currentTimeMillis()) {
+        val t = LauncherPrefs.get(context).timer.value
+        if (!t.running) return
+        if (t.endAt <= now) {
+            cancelAlarm(context)
+            finished(context)
+        } else {
+            schedule(context, t.endAt)
+        }
+    }
+
     internal fun finished(context: Context) {
         val prefs = LauncherPrefs.get(context)
         val duration = prefs.settings.value.timerMinutes * 60_000L

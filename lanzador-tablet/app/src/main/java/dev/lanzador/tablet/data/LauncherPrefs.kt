@@ -102,6 +102,8 @@ class LauncherPrefs private constructor(context: Context) {
             putBoolean("full_screen", next.fullScreen)
             putString("user_name", next.userName)
             putString("user_photo", next.userPhoto)
+            putInt("pliegue_color", next.pliegueColor)
+            putBoolean("pliegue_gestures", next.pliegueGestures)
             putBoolean("first_run_done", next.firstRunDone)
         }
     }
@@ -191,6 +193,8 @@ class LauncherPrefs private constructor(context: Context) {
         fullScreen = sp.getBoolean("full_screen", true),
         userName = sp.getString("user_name", "").orEmpty(),
         userPhoto = sp.getString("user_photo", null),
+        pliegueColor = sp.getInt("pliegue_color", PLIEGUE_ORANGE),
+        pliegueGestures = sp.getBoolean("pliegue_gestures", true),
         firstRunDone = sp.getBoolean("first_run_done", false),
     )
 

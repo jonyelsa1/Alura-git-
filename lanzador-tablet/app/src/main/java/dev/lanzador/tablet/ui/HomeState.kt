@@ -119,6 +119,9 @@ fun buildHomeState(
     )
 }
 
+/** Pantallas de Ajustes de Android que abren las filas de información de Pliegue. */
+enum class SystemPage { DEVICE_INFO, APPS, STORAGE }
+
 enum class QuickAction(val label: String) {
     WIFI("Wi-Fi"),
     BLUETOOTH("Bluetooth"),
@@ -152,6 +155,7 @@ interface LauncherActions {
     fun webSearch(query: String) {}
     fun voiceSearch() {}
     fun quick(action: QuickAction) {}
+    fun openSystemPage(page: SystemPage) {}
     fun expandNotifications() {}
     fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) {}
     suspend fun searchPlaces(query: String): List<WeatherPlace> = emptyList()

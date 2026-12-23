@@ -88,11 +88,18 @@ data class LauncherSettings(
     val userPhoto: String? = null,
     /** Segundo lugar (p. ej. donde vive la familia): su hora y su tiempo en el estilo Pliegue. */
     val secondPlace: WeatherPlace? = null,
+    /** Color de fondo del estilo Pliegue (ARGB); se elige en el panel de la rueda. */
+    val pliegueColor: Int = PLIEGUE_ORANGE,
+    /** En Pliegue, deslizar a los lados cambia de pestaña. */
+    val pliegueGestures: Boolean = true,
     val firstRunDone: Boolean = false,
 ) {
     fun effectiveStyle(today: LocalDate = LocalDate.now()): LauncherStyle =
         if (dailyRotation) LauncherStyle.entries[today.dayOfYear % LauncherStyle.entries.size] else style
 }
+
+/** Naranja original del estilo Pliegue. */
+const val PLIEGUE_ORANGE = 0xFFEA962F.toInt()
 
 @Immutable
 data class HourForecast(val hour: Int, val temperature: Int, val code: Int, val isDay: Boolean)

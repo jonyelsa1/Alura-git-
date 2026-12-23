@@ -1,5 +1,7 @@
 package dev.lanzador.tablet.ui
 
+import androidx.compose.ui.graphics.Color
+import dev.lanzador.tablet.ui.theme.LocalPliegueAccent
 import android.app.Activity
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
@@ -106,7 +108,7 @@ fun LauncherScreen(
         val density = LocalDensity.current.density
         val live = rememberBackdrop(style, mode, state.settings.wallpaperPhoto, IntSize(constraints.maxWidth, constraints.maxHeight), density)
         val backdrop = backdropOverride ?: live
-        CompositionLocalProvider(LocalBackdrop provides backdrop) {
+        CompositionLocalProvider(LocalBackdrop provides backdrop, LocalPliegueAccent provides Color(state.settings.pliegueColor)) {
             WallpaperLayer(style, mode, backdrop)
             StyleTheme(style) {
                 Box(

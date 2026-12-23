@@ -17,6 +17,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import dev.lanzador.tablet.ui.SystemPage
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -70,7 +74,9 @@ private class Recorder : LauncherActions {
     override fun timerStart() { calls += "timerStart" }
     override fun openPhoto(photos: PhotoUi) { calls += "openPhoto" }
     override fun expandNotifications() { calls += "expandNotifications" }
-    override fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) { calls += "updateSettings" }
+    var settings = LauncherSettings()
+    override fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) { calls += "updateSettings"; settings = transform(settings) }
+    override fun openSystemPage(page: SystemPage) { calls += "page:$page" }
 }
 
 /**
@@ -145,7 +151,14 @@ class BehaviorTest {
             style = s
             rec.styleSet = null
             compose.waitForIdle()
-            compose.onAllNodesWithContentDescription("Cambiar estilo").onFirst().performClick()
+            if (s == LauncherStyle.PLIEGUE) {
+                // En Pliegue la rueda abre «Ajustes del tema», que lleva a los estilos.
+                compose.onNodeWithContentDescription("Ajustes del tema").performClick()
+                compose.waitForIdle()
+                compose.onNodeWithText("OTRO ESTILO").performClick()
+            } else {
+                compose.onAllNodesWithContentDescription("Cambiar estilo").onFirst().performClick()
+            }
             compose.waitForIdle()
             compose.onNodeWithText("Estilo de hoy").assertIsDisplayed()
             compose.onNodeWithText("Bento").performClick()
@@ -201,6 +214,58 @@ class BehaviorTest {
         compose.waitForIdle()
         compose.onNodeWithText("Cuadro 3 · vacío").assertIsDisplayed()
         assertEquals("No abre ninguna app al elegir", listOf("replaceFavorite"), rec.calls)
+    }
+
+    @Test
+    fun pliegue_filasDeInformacion_panelDelTema_yDeslizar() {
+        val rec = Recorder()
+        show(LauncherStyle.PLIEGUE, rec)
+        // Las filas de información abren su pantalla de Ajustes.
+        compose.onNodeWithText("MODELO").performClick()
+        compose.onNodeWithText("CPU").performClick()
+        compose.onNodeWithText("RAM").performClick()
+        compose.onNodeWithText("ALMACENAMIENTO").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("page:DEVICE_INFO", "page:DEVICE_INFO", "page:APPS", "page:STORAGE"), rec.calls)
+        rec.calls.clear()
+        // La rueda abre «Ajustes del tema»; un color cambia el fondo y la barra se enciende.
+        compose.onNodeWithContentDescription("Ajustes del tema").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("AJUSTES DEL TEMA").assertExists()
+        compose.onNodeWithContentDescription("Azul").performClick()
+        compose.onNodeWithText("BARRA APAGADA").performClick()
+        compose.waitForIdle()
+        assertEquals(0xFF5783DB.toInt(), rec.settings.pliegueColor)
+        assertEquals(false, rec.settings.fullScreen)
+        compose.onNodeWithContentDescription("Cerrar").performClick()
+        compose.waitForIdle()
+        assertEquals(0, compose.onAllNodesWithText("AJUSTES DEL TEMA").fetchSemanticsNodes().size)
+        // Deslizar a la izquierda pasa a Calendario y a la derecha vuelve a Inicio.
+        compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.8f, endX = width * 0.2f) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Y EVENTOS").assertExists()
+        compose.onRoot().performTouchInput { swipeRight(startX = width * 0.2f, endX = width * 0.8f) }
+        compose.waitForIdle()
+        compose.onNodeWithText("MODELO").assertExists()
+        assertEquals("Deslizar no abre nada", listOf("updateSettings", "updateSettings"), rec.calls)
+    }
+
+    @Test
+    fun temporizador_trasReiniciar_seReprogramaOTermina() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = dev.lanzador.tablet.data.LauncherPrefs.get(ctx)
+        val minute = 60_000L
+        // Apagada más allá de la hora de fin: se da por terminado en vez de quedarse en 0:00.
+        prefs.setTimer(dev.lanzador.tablet.data.TimerState(25 * minute, System.currentTimeMillis() - minute, 25 * minute))
+        dev.lanzador.tablet.data.FocusTimer.sync(ctx)
+        assertEquals(false, prefs.timer.value.running)
+        // Aún sin terminar: se vuelve a programar el aviso a la misma hora.
+        val end = System.currentTimeMillis() + 10 * minute
+        prefs.setTimer(dev.lanzador.tablet.data.TimerState(25 * minute, end, 10 * minute))
+        dev.lanzador.tablet.data.FocusTimer.sync(ctx)
+        val alarms = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.AlarmManager::class.java))
+        assertEquals(end, alarms.peekNextScheduledAlarm()?.triggerAtMs)
+        assertEquals(true, prefs.timer.value.running)
     }
 
     @Test

@@ -19,6 +19,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.IntSize
 import dev.lanzador.tablet.ui.styles.LocalPliegueTab
 import dev.lanzador.tablet.ui.styles.LocalPickingSlot
+import dev.lanzador.tablet.ui.styles.LocalThemePanelOpen
+import dev.lanzador.tablet.ui.theme.PliegueColors
+import androidx.compose.ui.graphics.toArgb
 import dev.lanzador.tablet.data.Silhouette
 import dev.lanzador.tablet.ui.styles.PliegueTab
 import dev.lanzador.tablet.data.DayForecast
@@ -96,6 +99,15 @@ class ScreenshotTest {
     @Test fun pliegueMusica() = shot("pliegue-musica", LauncherStyle.PLIEGUE, tab = PliegueTab.MUSICA)
     @Test fun pliegueTiempo() = shot("pliegue-tiempo", LauncherStyle.PLIEGUE, tab = PliegueTab.TIEMPO)
     @Test fun pliegueElegirApp() = shot("pliegue-elegir-app", LauncherStyle.PLIEGUE, picking = 1)
+    @Test fun pliegueTema() = shot("pliegue-tema", LauncherStyle.PLIEGUE, theme = true)
+    @Test fun pliegueAzul() = shot("pliegue-azul", LauncherStyle.PLIEGUE, color = PliegueColors[6].second.toArgb())
+
+    @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
+    fun pliegueTemaVertical() = shot("pliegue-tema-vertical", LauncherStyle.PLIEGUE, w = 1200, h = 1920, theme = true)
+
+    @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
+    fun pliegueVioletaVertical() = shot("pliegue-violeta-vertical", LauncherStyle.PLIEGUE, w = 1200, h = 1920, color = PliegueColors[4].second.toArgb(), tab = PliegueTab.TIEMPO)
+
     @Test fun pliegueCajon() = shot("pliegue-cajon", LauncherStyle.PLIEGUE, Overlay.DRAWER)
 
     @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
@@ -113,11 +125,12 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
     fun expresivoVertical() = shot("expresivo-vertical", LauncherStyle.EXPRESIVO, w = 1200, h = 1920)
 
-    private fun shot(name: String, style: LauncherStyle, overlay: Overlay = Overlay.NONE, w: Int = 1920, h: Int = 1200, tab: PliegueTab = PliegueTab.INICIO, picking: Int? = null) {
-        val state = sampleState(style)
+    private fun shot(name: String, style: LauncherStyle, overlay: Overlay = Overlay.NONE, w: Int = 1920, h: Int = 1200, tab: PliegueTab = PliegueTab.INICIO, picking: Int? = null, theme: Boolean = false, color: Int? = null) {
+        val base = sampleState(style)
+        val state = if (color == null) base else base.copy(settings = base.settings.copy(pliegueColor = color))
         val backdrop = makeBackdrop(style, WallpaperMode.STYLE, null, IntSize(w, h), 1.5f)
         compose.setContent {
-            CompositionLocalProvider(LocalFixedTime provides time, LocalPliegueTab provides tab, LocalPickingSlot provides picking) {
+            CompositionLocalProvider(LocalFixedTime provides time, LocalPliegueTab provides tab, LocalPickingSlot provides picking, LocalThemePanelOpen provides theme) {
                 LauncherScreen(state, PreviewActions, initialOverlay = overlay, backdropOverride = backdrop)
             }
         }

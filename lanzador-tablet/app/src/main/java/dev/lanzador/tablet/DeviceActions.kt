@@ -33,6 +33,7 @@ import dev.lanzador.tablet.data.WeatherPlace
 import dev.lanzador.tablet.ui.LauncherActions
 import dev.lanzador.tablet.ui.Permission
 import dev.lanzador.tablet.ui.QuickAction
+import dev.lanzador.tablet.ui.SystemPage
 import dev.lanzador.tablet.ui.ShortcutItem
 
 /** Implementación real de las acciones: abre apps, ajustes del sistema, pide permisos, etc. */
@@ -172,6 +173,13 @@ class DeviceActions(
                 start(*listOfNotNull(detail, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)).toTypedArray())
             }
         }
+    }
+
+    override fun openSystemPage(page: SystemPage) = when (page) {
+        SystemPage.DEVICE_INFO -> start(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+        // Android no tiene una pantalla pública de memoria: la lista de apps deja ver y detener las que la ocupan.
+        SystemPage.APPS -> start(Intent(Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS), Intent(Settings.ACTION_APPLICATION_SETTINGS))
+        SystemPage.STORAGE -> start(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS), Intent(Settings.ACTION_SETTINGS))
     }
 
     override fun openClock() {

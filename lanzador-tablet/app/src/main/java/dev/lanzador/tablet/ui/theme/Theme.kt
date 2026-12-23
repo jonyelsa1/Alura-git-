@@ -6,6 +6,9 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -15,6 +18,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import dev.lanzador.tablet.R
 import dev.lanzador.tablet.data.LauncherStyle
+import dev.lanzador.tablet.data.PLIEGUE_ORANGE
 
 // ---------- Tipografías (todas OFL, incluidas en res/font) ----------
 
@@ -103,14 +107,31 @@ private val EnfoqueScheme = darkColorScheme(
     outline = Color(0xFF3A3A3A), outlineVariant = Color(0xFF242424),
 )
 
-private val PliegueScheme = lightColorScheme(
-    primary = Color(0xFFB5600B), onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFDDB8), onPrimaryContainer = Color(0xFF2E1500),
-    secondary = Color(0xFF1A1208), secondaryContainer = Color(0xFFF5C58A), onSecondaryContainer = Color(0xFF2E1500),
-    surface = Color(0xFFFFF6EC), onSurface = Color(0xFF1A1208), onSurfaceVariant = Color(0xFF5A4632),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFFF1E2), surfaceContainer = Color(0xFFF8E6D2),
-    surfaceContainerHigh = Color(0xFFF2DCC4), surfaceContainerHighest = Color(0xFFEBD2B7),
-    outline = Color(0xFF8A735C), outlineVariant = Color(0xFFD9C2A8),
+/**
+ * Colores de fondo de Pliegue, en el orden del panel del móvil. Son los del
+ * móvil aclarados lo justo para que el texto negro se lea (contraste ≥ 4,9:1).
+ */
+val PliegueColors: List<Pair<String, Color>> = listOf(
+    "Mandarina" to Color(0xFFE25923), "Fucsia" to Color(0xFFCA4AE4),
+    "Verde" to Color(0xFF409638), "Turquesa" to Color(0xFF57BBA1),
+    "Violeta" to Color(0xFFA769DE), "Rojo" to Color(0xFFDA5D4C),
+    "Azul" to Color(0xFF5783DB), "Naranja" to Color(PLIEGUE_ORANGE),
+)
+
+/** Color de fondo elegido para Pliegue. */
+val LocalPliegueAccent = staticCompositionLocalOf { Color(PLIEGUE_ORANGE) }
+
+/** Fondo de Pliegue: el color elegido, un poco más oscuro abajo. */
+fun pliegueGradient(accent: Color) = Brush.verticalGradient(listOf(accent, lerp(accent, Color.Black, 0.07f)))
+
+private fun pliegueScheme(accent: Color) = lightColorScheme(
+    primary = lerp(accent, Color.Black, 0.28f), onPrimary = Color.White,
+    primaryContainer = lerp(accent, Color.White, 0.65f), onPrimaryContainer = Color(0xFF1A1208),
+    secondary = Color(0xFF1A1208), secondaryContainer = lerp(accent, Color.White, 0.42f), onSecondaryContainer = Color(0xFF1A1208),
+    surface = lerp(Color.White, accent, 0.07f), onSurface = Color(0xFF1A1208), onSurfaceVariant = Color(0xFF55493E),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = lerp(Color.White, accent, 0.11f), surfaceContainer = lerp(Color.White, accent, 0.17f),
+    surfaceContainerHigh = lerp(Color.White, accent, 0.23f), surfaceContainerHighest = lerp(Color.White, accent, 0.29f),
+    outline = Color(0xFF85776A), outlineVariant = lerp(Color.White, accent, 0.36f),
 )
 
 fun schemeFor(style: LauncherStyle): ColorScheme = when (style) {
@@ -118,7 +139,7 @@ fun schemeFor(style: LauncherStyle): ColorScheme = when (style) {
     LauncherStyle.EXPRESIVO -> ExpresivoScheme
     LauncherStyle.BENTO -> BentoScheme
     LauncherStyle.ENFOQUE -> EnfoqueScheme
-    LauncherStyle.PLIEGUE -> PliegueScheme
+    LauncherStyle.PLIEGUE -> pliegueScheme(Color(PLIEGUE_ORANGE))
 }
 
 fun familyFor(style: LauncherStyle): FontFamily = when (style) {
@@ -134,5 +155,6 @@ fun lightBackground(style: LauncherStyle) = style == LauncherStyle.EXPRESIVO
 
 @Composable
 fun StyleTheme(style: LauncherStyle, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = schemeFor(style), typography = Typography().withFamily(familyFor(style)), content = content)
+    val scheme = if (style == LauncherStyle.PLIEGUE) pliegueScheme(LocalPliegueAccent.current) else schemeFor(style)
+    MaterialTheme(colorScheme = scheme, typography = Typography().withFamily(familyFor(style)), content = content)
 }

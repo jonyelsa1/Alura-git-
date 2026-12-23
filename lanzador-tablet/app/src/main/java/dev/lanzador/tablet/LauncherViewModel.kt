@@ -19,6 +19,7 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.lanzador.tablet.data.FocusTimer
 import dev.lanzador.tablet.data.AppRepository
 import dev.lanzador.tablet.data.BatteryState
 import dev.lanzador.tablet.data.CalendarSource
@@ -151,6 +152,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun onResume() {
         _today.value = LocalDate.now()
+        FocusTimer.sync(app)
         refreshAlarm()
         refreshWeather(force = false)
         refreshSecondWeather(force = false)
