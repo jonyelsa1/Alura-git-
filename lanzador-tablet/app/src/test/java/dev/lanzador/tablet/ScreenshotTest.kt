@@ -17,6 +17,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.IntSize
+import dev.lanzador.tablet.ui.styles.LocalPliegueTab
+import dev.lanzador.tablet.ui.styles.PliegueTab
+import dev.lanzador.tablet.data.DayForecast
+import dev.lanzador.tablet.data.DeviceInfo
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.lanzador.tablet.data.AppEntry
 import dev.lanzador.tablet.data.BatteryState
@@ -85,14 +89,32 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
     fun cristalVertical() = shot("cristal-vertical", LauncherStyle.CRISTAL, w = 1200, h = 1920)
 
+    @Test fun pliegue() = shot("pliegue", LauncherStyle.PLIEGUE)
+    @Test fun pliegueCalendario() = shot("pliegue-calendario", LauncherStyle.PLIEGUE, tab = PliegueTab.CALENDARIO)
+    @Test fun pliegueMusica() = shot("pliegue-musica", LauncherStyle.PLIEGUE, tab = PliegueTab.MUSICA)
+    @Test fun pliegueTiempo() = shot("pliegue-tiempo", LauncherStyle.PLIEGUE, tab = PliegueTab.TIEMPO)
+    @Test fun pliegueCajon() = shot("pliegue-cajon", LauncherStyle.PLIEGUE, Overlay.DRAWER)
+
+    @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
+    fun pliegueCalendarioVertical() = shot("pliegue-calendario-vertical", LauncherStyle.PLIEGUE, w = 1200, h = 1920, tab = PliegueTab.CALENDARIO)
+
+    @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
+    fun pliegueMusicaVertical() = shot("pliegue-musica-vertical", LauncherStyle.PLIEGUE, w = 1200, h = 1920, tab = PliegueTab.MUSICA)
+
+    @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
+    fun pliegueTiempoVertical() = shot("pliegue-tiempo-vertical", LauncherStyle.PLIEGUE, w = 1200, h = 1920, tab = PliegueTab.TIEMPO)
+
+    @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
+    fun pliegueVertical() = shot("pliegue-vertical", LauncherStyle.PLIEGUE, w = 1200, h = 1920)
+
     @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
     fun expresivoVertical() = shot("expresivo-vertical", LauncherStyle.EXPRESIVO, w = 1200, h = 1920)
 
-    private fun shot(name: String, style: LauncherStyle, overlay: Overlay = Overlay.NONE, w: Int = 1920, h: Int = 1200) {
+    private fun shot(name: String, style: LauncherStyle, overlay: Overlay = Overlay.NONE, w: Int = 1920, h: Int = 1200, tab: PliegueTab = PliegueTab.INICIO) {
         val state = sampleState(style)
         val backdrop = makeBackdrop(style, WallpaperMode.STYLE, null, IntSize(w, h), 1.5f)
         compose.setContent {
-            CompositionLocalProvider(LocalFixedTime provides time) {
+            CompositionLocalProvider(LocalFixedTime provides time, LocalPliegueTab provides tab) {
                 LauncherScreen(state, PreviewActions, initialOverlay = overlay, backdropOverride = backdrop)
             }
         }
@@ -110,13 +132,17 @@ class ScreenshotTest {
             dockKeys = listOf("WhatsApp", "Gmail", "Calendario", "Cámara", "Notas", "Música").map(key),
             hiddenKeys = emptySet(),
             usage = mapOf(key("Claude") to 9, key("Chrome") to 7, key("JW Library") to 5, key("YouTube") to 3, key("Temporizador") to 3, key("WhatsApp") to 2),
-            settings = LauncherSettings(style = style, weatherPlace = WeatherPlace("Madrid", "Comunidad de Madrid, España", 40.4, -3.7), firstRunDone = true),
+            settings = LauncherSettings(style = style, weatherPlace = WeatherPlace("Madrid", "Comunidad de Madrid, España", 40.4, -3.7), firstRunDone = true, userName = "Alex García"),
             style = style,
             weather = WeatherUi.Ready(
                 WeatherNow(
                     "Madrid", 14, 2, true, 17, 6,
                     listOf(10 to 14, 11 to 15, 12 to 16, 13 to 17, 14 to 17, 15 to 16, 16 to 14, 17 to 12, 18 to 11).mapIndexed { i, (hr, t) ->
                         HourForecast(hr, t, listOf(2, 0, 0, 2, 2, 3, 51, 61, 3)[i], true)
+                    },
+                    humidity = 64, windKmh = 5, feelsLike = 12,
+                    daily = listOf(2 to (17 to 6), 3 to (16 to 4), 61 to (13 to 7), 1 to (18 to 8)).mapIndexed { i, (code, mm) ->
+                        DayForecast(time.toLocalDate().plusDays(i.toLong()), code, mm.first, mm.second)
                     },
                 ),
             ),
@@ -145,6 +171,7 @@ class ScreenshotTest {
             darkTextOnWallpaper = false,
             homePresses = 0,
             loadingApps = false,
+            deviceInfo = DeviceInfo("TECLAST, T65MAX", "14", "T606 · 8 núcleos", 4.21, 7.62, 38.0, 118.0),
         )
     }
 

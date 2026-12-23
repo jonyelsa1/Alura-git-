@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Shape
@@ -266,6 +267,7 @@ private fun Modifier.drawerBackground(style: LauncherStyle): Modifier {
     return when (style) {
         LauncherStyle.EXPRESIVO -> background(Color(0xFFF7EFE7))
         LauncherStyle.ENFOQUE -> background(Color.Black)
+        LauncherStyle.PLIEGUE -> background(Brush.verticalGradient(listOf(Color(0xFFEA962F), Color(0xFFDB8527))))
         else -> drawBehind {
             val img = backdrop.blurred
             if (img != null) {
@@ -283,6 +285,7 @@ private fun fieldColor(style: LauncherStyle): Color = when (style) {
     LauncherStyle.EXPRESIVO -> Color.White
     LauncherStyle.BENTO -> Color.White.copy(alpha = 0.08f)
     LauncherStyle.ENFOQUE -> Color(0xFF141414)
+    LauncherStyle.PLIEGUE -> Color.Black.copy(alpha = 0.1f)
 }
 
 @Composable
@@ -335,6 +338,7 @@ private fun TagChip(style: LauncherStyle, label: String, selected: Boolean, onCl
     val (bg, fg) = when {
         selected && style == LauncherStyle.CRISTAL -> Color.White to Color(0xFF2A1460)
         selected && style == LauncherStyle.ENFOQUE -> Color(0xFFE5302A) to Color.White
+        selected && style == LauncherStyle.PLIEGUE -> Color(0xFF0E0E0E) to Color(0xFFEA962F)
         selected -> scheme.primary to scheme.onPrimary
         else -> fieldColor(style) to scheme.onSurface
     }
@@ -372,6 +376,7 @@ private fun DrawerTile(state: HomeState, actions: LauncherActions, app: AppEntry
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         AppTarget(app, state, actions, shape = shape, onLaunched = onLaunched) {
             when (style) {
+                LauncherStyle.PLIEGUE -> ShapedAppIcon(app, iconSize, shape, container = Color(0xFF0E0E0E), content = Color.White, badge = badge)
                 LauncherStyle.CRISTAL -> GlassAppIcon(app, iconSize, tinted = true, badge = badge)
                 LauncherStyle.EXPRESIVO -> ShapedAppIcon(app, iconSize, shape, badge = badge)
                 else -> ColorAppIcon(app, iconSize, badge = badge)
@@ -449,6 +454,7 @@ private fun AllApps(
                 LauncherStyle.EXPRESIVO -> Color(0xFF7A7287) to Color(0xFF6F43E0)
                 LauncherStyle.BENTO -> Color(0xFFA99FC4) to Color(0xFFFFB547)
                 LauncherStyle.CRISTAL -> Color.White.copy(alpha = 0.7f) to Color.White
+                LauncherStyle.PLIEGUE -> Color(0xFF1A1208).copy(alpha = 0.55f) to Color(0xFF1A1208)
             }
             LetterRail(
                 letters,

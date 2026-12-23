@@ -80,7 +80,7 @@ fun makeBackdrop(style: LauncherStyle, mode: WallpaperMode, photo: String?, size
     if (mode == WallpaperMode.SYSTEM || size.width <= 0 || size.height <= 0) return Backdrop.None
     val image = (if (mode == WallpaperMode.PHOTO && photo != null) decodePhoto(photo, size) else null)
         ?: renderStyleWallpaper(style, size, density)
-    val saturation = if (style == LauncherStyle.ENFOQUE || style == LauncherStyle.EXPRESIVO) 1f else 1.7f
+    val saturation = if (style == LauncherStyle.CRISTAL || style == LauncherStyle.BENTO) 1.7f else 1f
     return Backdrop(image.asImageBitmap(), blurredCopy(image, saturation).asImageBitmap(), size)
 }
 
@@ -194,6 +194,7 @@ fun DrawScope.drawStyleWallpaper(style: LauncherStyle) = when (style) {
     LauncherStyle.EXPRESIVO -> expresivoWallpaper()
     LauncherStyle.BENTO -> bentoWallpaper()
     LauncherStyle.ENFOQUE -> enfoqueWallpaper()
+    LauncherStyle.PLIEGUE -> drawRect(Brush.verticalGradient(listOf(Color(0xFFEA962F), Color(0xFFDB8527))))
 }
 
 private fun DrawScope.glow(color: Color, cx: Float, cy: Float, radius: Float, strength: Float = 1f) {

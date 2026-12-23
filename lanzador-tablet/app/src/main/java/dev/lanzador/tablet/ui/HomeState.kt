@@ -41,6 +41,7 @@ data class HomeState(
     val mediaSupported: Boolean = true,
     val photos: PhotoUi = PhotoUi.NoPermission,
     val device: DeviceToggles = DeviceToggles(),
+    val deviceInfo: dev.lanzador.tablet.data.DeviceInfo = dev.lanzador.tablet.data.DeviceInfo(),
     val tasks: List<TaskItem> = emptyList(),
     val timer: TimerState = TimerState(25 * 60_000L, 0, 25 * 60_000L),
     val darkTextOnWallpaper: Boolean = false,
@@ -76,6 +77,7 @@ fun buildHomeState(
     homePresses: Int,
     loadingApps: Boolean,
     mediaSupported: Boolean = true,
+    deviceInfo: dev.lanzador.tablet.data.DeviceInfo = dev.lanzador.tablet.data.DeviceInfo(),
 ): HomeState {
     val byKey = apps.associateBy { it.key }
     val visible = apps.filter { it.key !in hiddenKeys }
@@ -109,6 +111,7 @@ fun buildHomeState(
         homePresses = homePresses,
         loadingApps = loadingApps,
         mediaSupported = mediaSupported,
+        deviceInfo = deviceInfo,
     )
 }
 
@@ -152,6 +155,7 @@ interface LauncherActions {
     fun setStyle(style: LauncherStyle) {}
     fun setWallpaperMode(mode: WallpaperMode) {}
     fun pickWallpaperPhoto() {}
+    fun pickProfilePhoto() {}
     fun request(permission: Permission) {}
     fun openClock() {}
     fun openCalendar(event: CalendarEvent?) {}

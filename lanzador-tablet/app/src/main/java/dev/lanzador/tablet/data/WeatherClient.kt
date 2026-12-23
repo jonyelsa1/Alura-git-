@@ -32,10 +32,10 @@ object WeatherClient {
     suspend fun current(place: WeatherPlace): WeatherNow = withContext(Dispatchers.IO) {
         val url = "https://api.open-meteo.com/v1/forecast" +
             "?latitude=${place.latitude}&longitude=${place.longitude}" +
-            "&current=temperature_2m,weather_code,is_day" +
+            "&current=temperature_2m,weather_code,is_day,relative_humidity_2m,wind_speed_10m,apparent_temperature" +
             "&hourly=temperature_2m,weather_code,is_day&forecast_hours=9" +
-            "&daily=temperature_2m_max,temperature_2m_min" +
-            "&timezone=auto&forecast_days=1"
+            "&daily=temperature_2m_max,temperature_2m_min,weather_code" +
+            "&timezone=auto&forecast_days=4"
         val json = JSONObject(get(url))
         val current = json.getJSONObject("current")
         val daily = json.getJSONObject("daily")
@@ -50,6 +50,17 @@ object WeatherClient {
                 HourForecast(hour, temps.getDouble(i).roundToInt(), codes.getInt(i), (days?.optInt(i, 1) ?: 1) == 1)
             }
         }
+        val dates = daily.optJSONArray("time")
+        val dailyCodes = daily.optJSONArray("weather_code")
+        val days = if (dates == null || dailyCodes == null) emptyList() else (0 until dates.length()).mapNotNull { i ->
+            runCatching {
+                DayForecast(
+                    java.time.LocalDate.parse(dates.getString(i)), dailyCodes.getInt(i),
+                    daily.getJSONArray("temperature_2m_max").getDouble(i).roundToInt(),
+                    daily.getJSONArray("temperature_2m_min").getDouble(i).roundToInt(),
+                )
+            }.getOrNull()
+        }
         WeatherNow(
             place = place.name,
             temperature = current.getDouble("temperature_2m").roundToInt(),
@@ -58,6 +69,10 @@ object WeatherClient {
             max = daily.getJSONArray("temperature_2m_max").getDouble(0).roundToInt(),
             min = daily.getJSONArray("temperature_2m_min").getDouble(0).roundToInt(),
             hourly = forecast,
+            humidity = current.optDouble("relative_humidity_2m").takeIf { !it.isNaN() }?.roundToInt(),
+            windKmh = current.optDouble("wind_speed_10m").takeIf { !it.isNaN() }?.roundToInt(),
+            feelsLike = current.optDouble("apparent_temperature").takeIf { !it.isNaN() }?.roundToInt(),
+            daily = days,
         )
     }
 

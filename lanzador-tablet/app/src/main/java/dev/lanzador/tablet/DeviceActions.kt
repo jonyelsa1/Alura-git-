@@ -139,6 +139,8 @@ class DeviceActions(
 
     override fun pickWallpaperPhoto() = activity.pickWallpaper()
 
+    override fun pickProfilePhoto() = activity.pickProfilePhoto()
+
     override fun request(permission: Permission) {
         when (permission) {
             Permission.CALENDAR -> activity.requestCalendar()

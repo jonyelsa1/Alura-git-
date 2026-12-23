@@ -1,12 +1,14 @@
 # Lanzador
 
-Launcher (pantalla de inicio) para Android pensado para la tablet T65Max: 1920×1200 px, Android 14. Trae cuatro estilos y se cambia de uno a otro al momento. Funciona en horizontal y en vertical, en Android 10 o superior.
+Launcher (pantalla de inicio) para Android pensado para la tablet T65Max: 1920×1200 px, Android 14. Trae cinco estilos y se cambia de uno a otro al momento. Funciona en horizontal y en vertical, en Android 10 o superior.
 
 | Cristal | Expresivo |
 | --- | --- |
 | ![Cristal](docs/capturas/cristal.png) | ![Expresivo](docs/capturas/expresivo.png) |
 | **Bento** | **Enfoque** |
 | ![Bento](docs/capturas/bento.png) | ![Enfoque](docs/capturas/enfoque.png) |
+| **Pliegue** | **Pliegue en vertical** |
+| ![Pliegue](docs/capturas/pliegue.png) | ![Pliegue en vertical](docs/capturas/pliegue-vertical.png) |
 
 Las capturas se generan con datos y apps de muestra; en la tablet salen tus apps, tus eventos y tu música.
 
@@ -16,12 +18,13 @@ Las capturas se generan con datos y apps de muestra; en la tablet salen tus apps
 - **Expresivo**: Material 3 Expressive. Reloj dentro de una forma ondulada, tiempo en forma de sol, calendario en arco, tareas, barra de música ondulada y nueve favoritos con formas y colores pastel.
 - **Bento**: bloques de cristal oscuro con acento ámbar. Reloj con cuenta atrás al próximo evento, gráfica de temperatura, temporizador circular, recuerdo de fotos de hace un año, favoritos, accesos rápidos, tareas, batería y música.
 - **Enfoque**: negro, reloj de puntos, apps en lista de texto con contador de avisos y vista previa del último mensaje, índice A-Z que se mueve en onda.
+- **Pliegue**: el de la pantalla de inicio del móvil, pasado a la tablet. Cabecera negra con la esquina doblada sobre fondo naranja, saludo, tu nombre y tu foto, reloj grande, información de la tablet (modelo, Android, procesador, RAM, almacenamiento y batería), diez cuadros negros de apps y una barra con cuatro pestañas: Inicio, Calendario (mes y eventos), Música y Tiempo (próximas horas y tres días). El nombre y la foto se ponen en Ajustes ▸ Tu perfil y no salen de la tablet.
 
 Cada estilo cambia también el cajón de apps, los menús y los ajustes.
 
 ## Cambiar de estilo
 
-- **Botón de paleta** en cada pantalla (junto al buscador en Cristal y Expresivo, en el dock en Bento, «Estilo» abajo en Enfoque), o **mantén pulsado** el fondo o cualquier widget: sale el selector con los cuatro estilos. Toca uno y cambia al momento.
+- **Botón de paleta** en cada pantalla (junto al buscador en Cristal y Expresivo, en el dock en Bento, «Estilo» abajo en Enfoque, la rueda dentada en Pliegue), o **mantén pulsado** el fondo o cualquier widget: sale el selector con los cinco estilos. Toca uno y cambia al momento.
 - **Un estilo distinto cada día**: interruptor en el selector y en los ajustes. Van por turnos.
 - Desde el selector, **Más ajustes** abre el panel completo: fondo (el del estilo, una foto tuya o el de Android), ciudad del tiempo, minutos del temporizador, permisos y apps ocultas.
 
@@ -93,4 +96,4 @@ Las maquetas de diseño originales están en `conceptos/`.
 
 ## Fuentes tipográficas
 
-Inter, Outfit, Roboto Flex, Doto y Space Grotesk, todas con licencia SIL Open Font License 1.1 (https://openfontlicense.org), convertidas a TTF desde los paquetes de Fontsource.
+Inter, Outfit, Roboto Flex, Doto, Space Grotesk, Montserrat y Audiowide, todas con licencia SIL Open Font License 1.1 (https://openfontlicense.org), convertidas a TTF desde los paquetes de Fontsource.

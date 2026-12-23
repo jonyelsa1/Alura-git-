@@ -48,6 +48,7 @@ import dev.lanzador.tablet.ui.common.rememberBackdrop
 import dev.lanzador.tablet.ui.styles.BentoHome
 import dev.lanzador.tablet.ui.styles.CristalHome
 import dev.lanzador.tablet.ui.styles.EnfoqueHome
+import dev.lanzador.tablet.ui.styles.PliegueHome
 import dev.lanzador.tablet.ui.styles.ExpresivoHome
 import dev.lanzador.tablet.ui.theme.StyleTheme
 import dev.lanzador.tablet.ui.theme.lightBackground
@@ -85,7 +86,7 @@ fun LauncherScreen(
         showSystemWallpaper = mode == WallpaperMode.SYSTEM,
         hideNavBar = state.settings.fullScreen,
         darkIcons = when {
-            overlay == Overlay.DRAWER || overlay == Overlay.SETTINGS -> lightBackground(style)
+            overlay == Overlay.DRAWER || overlay == Overlay.SETTINGS -> lightBackground(style) || style == LauncherStyle.PLIEGUE
             mode == WallpaperMode.SYSTEM -> state.darkTextOnWallpaper && style != LauncherStyle.ENFOQUE
             else -> lightBackground(style)
         },
@@ -124,6 +125,7 @@ fun LauncherScreen(
                         LauncherStyle.EXPRESIVO -> ExpresivoHome(state, actions, nav, landscape)
                         LauncherStyle.BENTO -> BentoHome(state, actions, nav, landscape)
                         LauncherStyle.ENFOQUE -> EnfoqueHome(state, actions, nav, landscape)
+                        LauncherStyle.PLIEGUE -> PliegueHome(state, actions, nav, landscape)
                     }
                     }
                 }

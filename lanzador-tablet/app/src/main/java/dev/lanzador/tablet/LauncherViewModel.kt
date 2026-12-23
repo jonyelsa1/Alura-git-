@@ -70,6 +70,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _photos = MutableStateFlow<PhotoUi>(PhotoUi.NoPermission)
     val photos: StateFlow<PhotoUi> = _photos.asStateFlow()
 
+    private val _deviceInfo = MutableStateFlow(dev.lanzador.tablet.data.DeviceInfo())
+    val deviceInfo: StateFlow<dev.lanzador.tablet.data.DeviceInfo> = _deviceInfo.asStateFlow()
+
     private val _device = MutableStateFlow(DeviceToggles())
     val device: StateFlow<DeviceToggles> = _device.asStateFlow()
 
@@ -167,6 +170,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshDevice() {
         _device.value = DeviceSource.read(app, torchOn)
+        _deviceInfo.value = DeviceSource.info(app)
     }
 
     fun toggleTorch() {

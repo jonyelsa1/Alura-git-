@@ -1,0 +1,972 @@
+package dev.lanzador.tablet.ui.styles
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import dev.lanzador.tablet.R
+import dev.lanzador.tablet.data.CalendarEvent
+import dev.lanzador.tablet.data.MediaInfo
+import dev.lanzador.tablet.data.WeatherPlace
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import android.graphics.BitmapFactory
+import android.graphics.BlurMaskFilter
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.BatteryStd
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.DeveloperBoard
+import androidx.compose.material.icons.rounded.DeviceThermostat
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Opacity
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.TabletAndroid
+import androidx.compose.material.icons.rounded.Waves
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.lanzador.tablet.data.AppListKind
+import dev.lanzador.tablet.data.CalendarUi
+import dev.lanzador.tablet.data.WeatherUi
+import dev.lanzador.tablet.data.weatherDescription
+import dev.lanzador.tablet.ui.HomeNav
+import dev.lanzador.tablet.ui.HomeState
+import dev.lanzador.tablet.ui.LauncherActions
+import dev.lanzador.tablet.ui.Permission
+import dev.lanzador.tablet.ui.QuickAction
+import dev.lanzador.tablet.ui.common.AppGlyph
+import dev.lanzador.tablet.ui.common.AppTarget
+import dev.lanzador.tablet.ui.common.DesignCanvas
+import dev.lanzador.tablet.ui.common.TileMenuContext
+import dev.lanzador.tablet.ui.common.eventTime
+import dev.lanzador.tablet.ui.common.formatClock
+import dev.lanzador.tablet.ui.common.formatDuration
+import dev.lanzador.tablet.ui.common.greeting
+import dev.lanzador.tablet.ui.common.is24Hour
+import dev.lanzador.tablet.ui.common.mediaPosition
+import dev.lanzador.tablet.ui.common.rememberNow
+import dev.lanzador.tablet.ui.common.rememberTicker
+import dev.lanzador.tablet.ui.common.weatherIcon
+import dev.lanzador.tablet.ui.common.widgetClick
+import dev.lanzador.tablet.ui.theme.Montserrat
+import dev.lanzador.tablet.ui.theme.Audiowide
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle as JavaTextStyle
+import java.util.Locale
+
+private val Orange = Color(0xFFEA962F)
+private val Ink = Color(0xFF1A1208)
+private val Black = Color(0xFF0E0E0E)
+private val Line = Color(0x401A1208)
+private val Gray = Color(0xFFBDBDBD)
+private val Card = Color(0xFFFFF6EC)
+
+private fun m(size: TextUnit, weight: Int = 600, color: Color = Ink, spacing: TextUnit = TextUnit.Unspecified) =
+    TextStyle(fontFamily = Montserrat, fontSize = size, fontWeight = FontWeight(weight), color = color, letterSpacing = spacing, lineHeight = size * 1.12f)
+
+enum class PliegueTab(val label: String, val icon: ImageVector) {
+    INICIO("Inicio", Icons.Rounded.Home),
+    CALENDARIO("Calendario", Icons.Rounded.Event),
+    MUSICA("Música", Icons.Rounded.LibraryMusic),
+    TIEMPO("Tiempo", Icons.Rounded.Cloud),
+}
+
+/** Pestaña con la que arranca el estilo (las capturas de prueba eligen otra). */
+val LocalPliegueTab = staticCompositionLocalOf { PliegueTab.INICIO }
+
+private val locale: Locale get() = Locale.getDefault()
+
+/**
+ * Pliegue: el estilo de la pantalla de inicio del móvil Xiaomi del usuario,
+ * pasado a la tablet. Cabecera negra con la esquina doblada sobre fondo naranja,
+ * información de la tablet, diez cuadros negros y barra de cuatro pestañas.
+ */
+@Composable
+fun PliegueHome(state: HomeState, actions: LauncherActions, nav: HomeNav, landscape: Boolean) {
+    val start = LocalPliegueTab.current
+    var tab by rememberSaveable { mutableStateOf(start) }
+    LaunchedEffect(state.homePresses) { if (state.homePresses > 0) tab = PliegueTab.INICIO }
+    CompositionLocalProvider(LocalContentColor provides Ink) {
+        if (landscape) {
+            DesignCanvas(1280.dp, 744.dp) {
+                Column(Modifier.fillMaxSize()) {
+                    Header(state, actions, nav, tab, landscape = true, Modifier.fillMaxWidth().height(290.dp))
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(start = 52.dp, end = 52.dp, top = 22.dp, bottom = 12.dp)) {
+                        TabContent(state, actions, nav, tab, landscape = true)
+                    }
+                    NavBar(tab, { tab = it }, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 14.dp).width(820.dp).height(92.dp))
+                }
+            }
+        } else {
+            DesignCanvas(800.dp, 1224.dp) {
+                Column(Modifier.fillMaxSize()) {
+                    val headerHeight by animateDpAsState(if (tab == PliegueTab.INICIO) 490.dp else 400.dp, label = "cabecera")
+                    Header(state, actions, nav, tab, landscape = false, Modifier.fillMaxWidth().height(headerHeight))
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(start = 40.dp, end = 40.dp, top = 24.dp, bottom = 12.dp)) {
+                        TabContent(state, actions, nav, tab, landscape = false)
+                    }
+                    NavBar(tab, { tab = it }, Modifier.padding(start = 28.dp, end = 28.dp, bottom = 18.dp).fillMaxWidth().height(100.dp))
+                }
+            }
+        }
+    }
+}
+
+// ---------- Cabecera ----------
+
+@Composable
+private fun Header(state: HomeState, actions: LauncherActions, nav: HomeNav, tab: PliegueTab, landscape: Boolean, modifier: Modifier) {
+    val now = rememberNow()
+    val is24 = is24Hour()
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val curl = if (landscape) 340.dp else 260.dp
+    Box(modifier) {
+        CurlBackground(Modifier.fillMaxSize(), extendTop = top, curlWidth = curl)
+        val (l1, l2) = when (tab) {
+            PliegueTab.INICIO -> "HOLA" to greeting(now.hour).uppercase(locale)
+            PliegueTab.CALENDARIO -> "CALENDARIO" to "Y EVENTOS"
+            PliegueTab.MUSICA -> "SONANDO" to "AHORA"
+            PliegueTab.TIEMPO -> "PREVISIÓN" to "DEL TIEMPO"
+        }
+        val left = @Composable { m: Modifier ->
+            Column(m) {
+                Title(l1, l2, if (landscape) 40.sp else 46.sp)
+                Spacer(Modifier.height(if (landscape) 16.dp else 22.dp))
+                when (tab) {
+                    PliegueTab.INICIO -> Profile(state, nav, if (landscape) 112.dp else 120.dp)
+                    PliegueTab.CALENDARIO -> CalendarSummary(state, actions, now, is24)
+                    PliegueTab.MUSICA -> MusicSummary(state, actions)
+                    PliegueTab.TIEMPO -> WeatherSummary(state, actions, nav)
+                }
+            }
+        }
+        val dateRow = @Composable {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Event, null, Modifier.size(30.dp), tint = Color.White)
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.width(2.dp).height(32.dp).background(Color.White))
+                Spacer(Modifier.width(12.dp))
+                Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale)).uppercase(locale), style = m(21.sp, 400, Color.White), maxLines = 1)
+            }
+        }
+        val clock = @Composable { size: TextUnit ->
+            // En Audiowide el cero lleva una raya; la O redonda es la del reloj del móvil.
+            Text(
+                formatClock(now, is24).replace('0', 'O'),
+                style = TextStyle(fontFamily = Audiowide, fontSize = size, lineHeight = size * 1.0f, letterSpacing = 1.sp, color = Color.White),
+                modifier = Modifier.widgetClick(onClickLabel = "Abrir el reloj", onClick = actions::openClock),
+            )
+        }
+        if (landscape) {
+            Row(Modifier.fillMaxSize().padding(start = 56.dp, top = 24.dp, end = curl * 0.7f, bottom = 28.dp)) {
+                left(Modifier.weight(1f).fillMaxHeight())
+                Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
+                    dateRow()
+                    clock(112.sp)
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().padding(start = 48.dp, top = 34.dp, end = 60.dp, bottom = 26.dp)) {
+                left(Modifier)
+                // En vertical, el reloj solo va en Inicio; las otras pestañas usan la cabecera para lo suyo.
+                if (tab == PliegueTab.INICIO) {
+                    Spacer(Modifier.weight(1f))
+                    dateRow()
+                    clock(112.sp)
+                }
+            }
+        }
+    }
+}
+
+/** Página negra con la esquina inferior derecha doblada hacia fuera. */
+@Composable
+private fun CurlBackground(modifier: Modifier, extendTop: Dp, curlWidth: Dp) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val top = -extendTop.toPx() - 2f
+        val cw = curlWidth.toPx().coerceAtMost(w * 0.6f)
+        val a = Offset(w, h * 0.30f)
+        val b = Offset(w - cw, h)
+        val fold = Offset(w - cw * 0.30f, h * 0.84f)
+        val page = Path().apply {
+            moveTo(0f, top); lineTo(w, top); lineTo(a.x, a.y)
+            quadraticBezierTo(fold.x, fold.y, b.x, b.y)
+            lineTo(0f, h); close()
+        }
+        drawPath(page, Black)
+        drawPath(page, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.Transparent), startY = top, endY = h))
+        val flap = Path().apply {
+            moveTo(a.x, a.y)
+            quadraticBezierTo(fold.x, fold.y, b.x, b.y)
+            cubicTo(b.x + cw * 0.52f, h * 1.03f, w - cw * 0.03f, a.y + (h - a.y) * 0.58f, a.x, a.y)
+            close()
+        }
+        // Sombra suave del doblez sobre el naranja.
+        drawIntoCanvas { canvas ->
+            val paint = Paint().asFrameworkPaint().apply {
+                isAntiAlias = true
+                color = 0x73000000
+                maskFilter = BlurMaskFilter(16.dp.toPx(), BlurMaskFilter.Blur.NORMAL)
+            }
+            canvas.nativeCanvas.save()
+            canvas.nativeCanvas.translate(-8.dp.toPx(), 10.dp.toPx())
+            canvas.nativeCanvas.drawPath(flap.asAndroidPath(), paint)
+            canvas.nativeCanvas.restore()
+        }
+        val mid = Offset((a.x + b.x) / 2f, (a.y + b.y) / 2f)
+        drawPath(
+            flap,
+            Brush.linearGradient(
+                0f to Color(0xFFB2611A), 0.35f to Color(0xFFE08A2A), 0.75f to Color(0xFFF3B263), 1f to Color(0xFFF7C988),
+                start = mid, end = Offset(w - cw * 0.12f, h * 0.98f),
+            ),
+        )
+    }
+}
+
+@Composable
+private fun Title(line1: String, line2: String, size: TextUnit) {
+    Row(Modifier.height(IntrinsicSize.Min)) {
+        Box(Modifier.width(4.dp).fillMaxHeight().background(Orange))
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(line1, style = m(size, 300, Color.White).copy(lineHeight = size * 1.02f))
+            Text(line2, style = m(size, 800, Orange).copy(lineHeight = size * 1.02f))
+        }
+    }
+}
+
+@Composable
+private fun Avatar(path: String?, size: Dp) {
+    val bitmap by produceState<ImageBitmap?>(null, path) {
+        value = if (path == null) null else withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull() }
+    }
+    Box(
+        Modifier.size(size).clip(CircleShape).background(Color(0xFF2A2A2A)).border(5.dp, Orange, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        val img = bitmap
+        if (img != null) Image(img, null, Modifier.fillMaxSize().padding(5.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+        else Icon(Icons.Rounded.Person, null, Modifier.size(size * 0.56f), tint = Color(0xFF9E9E9E))
+    }
+}
+
+@Composable
+private fun Profile(state: HomeState, nav: HomeNav, avatar: Dp) {
+    val s = state.settings
+    val place = s.weatherPlace
+    Row(
+        Modifier.clip(RoundedCornerShape(avatar)).widgetClick(onClickLabel = "Editar tu perfil", onClick = nav.openSettings).padding(end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Avatar(s.userPhoto, avatar)
+        Spacer(Modifier.width(22.dp))
+        Column {
+            Text(s.userName.ifBlank { "Tu nombre" }, style = m(38.sp, 800, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(place?.name ?: "Elige tu ciudad", style = m(20.sp, 700, Color.White), maxLines = 1)
+            val country = place?.detail?.substringAfterLast(", ")?.takeIf { it.isNotBlank() }
+            if (country != null) Text(country, style = m(17.sp, 500, Gray), maxLines = 1)
+        }
+    }
+}
+
+private val zone: ZoneId get() = ZoneId.systemDefault()
+
+private fun dayOf(e: CalendarEvent): LocalDate = Instant.ofEpochMilli(e.begin).atZone(zone).toLocalDate()
+
+private fun dayLabel(e: CalendarEvent, today: LocalDate): String = when (dayOf(e)) {
+    today -> "Hoy"
+    today.plusDays(1) -> "Mañana"
+    else -> dayOf(e).format(DateTimeFormatter.ofPattern("EEEE d", locale)).replaceFirstChar { it.titlecase(locale) }
+}
+
+@Composable
+private fun CalendarSummary(state: HomeState, actions: LauncherActions, now: LocalDateTime, is24: Boolean) {
+    val today = now.toLocalDate()
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.EventAvailable, null, Modifier.size(46.dp), tint = Color.White)
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text("Hoy es", style = m(20.sp, 800, Color.White))
+                Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", locale)).replace(".", "").replaceFirstChar { it.titlecase(locale) }, style = m(19.sp, 500, Color.White))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        val first = state.todayEvents.firstOrNull() ?: state.tomorrowEvent
+        when {
+            state.calendar is CalendarUi.NoPermission -> Text("Permite el calendario para ver aquí tu primer evento.", style = m(17.sp, 600, Gray))
+            first == null -> Text("Nada en el calendario hoy ni mañana.", style = m(17.sp, 600, Gray))
+            else -> Column(Modifier.widgetClick(onClickLabel = "Abrir el evento") { actions.openCalendar(first) }) {
+                Text("Primer evento", style = m(15.sp, 500, Color.White))
+                Text(first.title, style = m(25.sp, 800, Orange), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Alarm, null, Modifier.size(18.dp), tint = Orange)
+                    Spacer(Modifier.width(6.dp))
+                    Text(eventTime(first, is24), style = m(15.sp, 600, Color.White))
+                    Spacer(Modifier.width(22.dp))
+                    Icon(Icons.Rounded.DoneAll, null, Modifier.size(18.dp), tint = Orange)
+                    Spacer(Modifier.width(6.dp))
+                    Text(dayLabel(first, today), style = m(15.sp, 600, Color.White))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MusicSummary(state: HomeState, actions: LauncherActions) {
+    val media = state.media
+    val app = media?.let { md -> state.apps.firstOrNull { it.packageName == md.packageName }?.label }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Headphones, null, Modifier.size(32.dp), tint = Orange)
+            Text(" : " + (media?.title ?: "Nada sonando"), style = m(28.sp, 800, Orange), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.height(8.dp))
+        when {
+            media != null -> {
+                Text("Artista : " + media.artist.ifBlank { "—" }, style = m(18.sp, 500, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (app != null) Text("App : $app", style = m(18.sp, 500, Color.White), maxLines = 1)
+            }
+            state.mediaSupported && !state.notificationAccess -> Text("Activa el acceso a notificaciones para ver qué suena.", style = m(17.sp, 500, Gray))
+            state.mediaSupported -> Text("Pon música en cualquier app y saldrá aquí.", style = m(17.sp, 500, Gray))
+            else -> Text("Toca el disco para abrir tu app de música.", style = m(17.sp, 500, Gray), modifier = Modifier.widgetClick(onClick = actions::openMusicApp))
+        }
+    }
+}
+
+@Composable
+private fun WeatherSummary(state: HomeState, actions: LauncherActions, nav: HomeNav) {
+    when (val w = state.weather) {
+        is WeatherUi.Ready -> Column(Modifier.widgetClick(onClickLabel = "Actualizar el tiempo", onClick = actions::refreshWeather)) {
+            val d = w.data
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(weatherIcon(d.code, d.isDay), null, Modifier.size(64.dp), tint = Color.White)
+                Spacer(Modifier.width(16.dp))
+                Text("${d.temperature}°", style = m(60.sp, 300, Color.White))
+                Spacer(Modifier.width(20.dp))
+                Column {
+                    Text("${d.max}° / ${d.min}°" + (d.feelsLike?.let { " · Sensación ${it}°" } ?: ""), style = m(18.sp, 600, Color.White))
+                    Text(weatherDescription(d.code).lowercase(locale) + " · ${d.place}", style = m(17.sp, 500, Gray), maxLines = 1)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(30.dp)) {
+                d.humidity?.let { Stat(Icons.Rounded.Opacity, "$it %", "Humedad") }
+                d.windKmh?.let { Stat(Icons.Rounded.Waves, "$it km/h", "Viento") }
+                d.feelsLike?.let { Stat(Icons.Rounded.DeviceThermostat, "$it°", "Sensación") }
+            }
+        }
+        WeatherUi.NotSet -> Text("Toca para elegir tu ciudad", style = m(22.sp, 600, Color.White), modifier = Modifier.widgetClick(onClick = nav.openSettings))
+        is WeatherUi.Loading -> Text("Cargando el tiempo de ${w.place}…", style = m(22.sp, 600, Color.White))
+        is WeatherUi.Error -> Text("Sin datos de ${w.place} · toca para reintentar", style = m(20.sp, 600, Color.White), modifier = Modifier.widgetClick(onClick = actions::refreshWeather))
+    }
+}
+
+@Composable
+private fun Stat(icon: ImageVector, value: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(22.dp), tint = Color.White)
+            Spacer(Modifier.width(6.dp))
+            Text(value, style = m(19.sp, 700, Color.White))
+        }
+        Text(label, style = m(13.sp, 500, Gray))
+    }
+}
+
+// ---------- Barra de pestañas ----------
+
+@Composable
+private fun NavBar(tab: PliegueTab, onTab: (PliegueTab) -> Unit, modifier: Modifier) {
+    Row(modifier.clip(RoundedCornerShape(34.dp)).background(Black).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PliegueTab.entries.forEach { t ->
+            val selected = t == tab
+            Column(
+                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(26.dp)).background(if (selected) Orange else Color.Transparent)
+                    .widgetClick(onClickLabel = t.label) { onTab(t) },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(t.icon, null, Modifier.size(30.dp), tint = if (selected) Ink else Color.White)
+                Spacer(Modifier.height(4.dp))
+                Text(t.label.uppercase(locale), style = m(14.sp, 700, if (selected) Ink else Color.White))
+            }
+        }
+    }
+}
+
+// ---------- Contenido de cada pestaña ----------
+
+@Composable
+private fun TabContent(state: HomeState, actions: LauncherActions, nav: HomeNav, tab: PliegueTab, landscape: Boolean) {
+    when (tab) {
+        PliegueTab.INICIO -> Inicio(state, actions, nav, landscape)
+        PliegueTab.CALENDARIO -> Calendario(state, actions, landscape)
+        PliegueTab.MUSICA -> Musica(state, actions, landscape)
+        PliegueTab.TIEMPO -> Tiempo(state, actions, nav, landscape)
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(text.uppercase(locale), style = m(18.sp, 700), modifier = Modifier.weight(1f))
+            trailing?.invoke()
+        }
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth(0.62f).height(1.5.dp).background(Line))
+    }
+}
+
+@Composable
+private fun Gear(nav: HomeNav) {
+    Box(Modifier.size(52.dp).clip(CircleShape).widgetClick(onClickLabel = "Cambiar estilo", onClick = nav.openStylePicker), contentAlignment = Alignment.Center) {
+        Icon(Icons.Rounded.Settings, "Cambiar estilo", Modifier.size(34.dp), tint = Ink)
+    }
+}
+
+@Composable
+private fun Inicio(state: HomeState, actions: LauncherActions, nav: HomeNav, landscape: Boolean) {
+    if (landscape) {
+        Row(Modifier.fillMaxSize()) {
+            DeviceInfoPanel(state, actions, Modifier.width(560.dp))
+            Spacer(Modifier.weight(1f))
+            Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.End) {
+                Gear(nav)
+                Spacer(Modifier.weight(1f))
+                Tiles(state, actions, nav, tile = 98.dp, gap = 14.dp)
+            }
+        }
+    } else {
+        Column(Modifier.fillMaxSize()) {
+            DeviceInfoPanel(state, actions, Modifier.fillMaxWidth(), trailing = { Gear(nav) })
+            Spacer(Modifier.weight(1f))
+            Tiles(state, actions, nav, tile = 110.dp, gap = 16.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun DeviceInfoPanel(state: HomeState, actions: LauncherActions, modifier: Modifier, trailing: (@Composable () -> Unit)? = null) {
+    val i = state.deviceInfo
+    Column(modifier) {
+        SectionTitle("Info de la tablet", trailing = trailing)
+        Spacer(Modifier.height(12.dp))
+        InfoLine(Icons.Rounded.TabletAndroid, "Modelo", i.model.ifBlank { "—" })
+        InfoLine(Icons.Rounded.Android, "Versión de Android", i.android.ifBlank { "—" })
+        InfoLine(Icons.Rounded.Memory, "CPU", i.cpu.ifBlank { "—" })
+        InfoLine(Icons.Rounded.DeveloperBoard, "RAM", if (i.ramTotalGb > 0) "%.2fGB / %.2fGB".format(locale, i.ramUsedGb, i.ramTotalGb) else "—")
+        InfoLine(Icons.Rounded.Storage, "Almacenamiento", if (i.storageTotalGb > 0) "%.0fGB / %.0fGB".format(locale, i.storageUsedGb, i.storageTotalGb) else "—")
+        InfoLine(Icons.Rounded.BatteryStd, "Batería", state.battery?.let { "${it.level}%" + if (it.charging) " · cargando" else "" } ?: "—") { actions.quick(QuickAction.BATTERY) }
+    }
+}
+
+@Composable
+private fun InfoLine(icon: ImageVector, label: String, value: String, onClick: (() -> Unit)? = null) {
+    Column(if (onClick != null) Modifier.widgetClick(onClick = onClick) else Modifier) {
+        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(22.dp), tint = Ink)
+            Spacer(Modifier.width(14.dp))
+            Text(label.uppercase(locale), style = m(17.sp, 700), modifier = Modifier.weight(1f), maxLines = 1)
+            Text(value, style = m(17.sp, 700), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+    }
+}
+
+@Composable
+private fun Tiles(state: HomeState, actions: LauncherActions, nav: HomeNav, tile: Dp, gap: Dp, modifier: Modifier = Modifier) {
+    val apps = state.favorites.take(9)
+    val shape = RoundedCornerShape(tile * 0.18f)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
+        for (r in 0 until 2) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                for (c in 0 until 5) {
+                    val i = r * 5 + c
+                    val app = apps.getOrNull(i)
+                    when {
+                        i == 9 -> Box(
+                            Modifier.size(tile).clip(shape).background(Black).widgetClick(onClickLabel = "Todas las apps") { nav.openDrawer(false, null) },
+                            contentAlignment = Alignment.Center,
+                        ) { FourSquares(tile * 0.42f) }
+                        app != null -> AppTarget(app, state, actions, shape = shape, menu = TileMenuContext(AppListKind.FAVORITES, i, state.favorites.size)) {
+                            Box(Modifier.size(tile).clip(shape).background(Black), contentAlignment = Alignment.Center) {
+                                AppGlyph(app, tile * 0.95f, Color.White)
+                                val count = state.notifications[app.packageName]?.count ?: 0
+                                if (count > 0) {
+                                    Text(if (count > 9) "9+" else "$count", style = m(16.sp, 700, Color.White), modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 12.dp))
+                                }
+                            }
+                        }
+                        else -> Box(
+                            Modifier.size(tile).clip(shape).background(Black.copy(alpha = 0.25f)).widgetClick(onClickLabel = "Añadir favorito") { nav.openDrawer(false, null) },
+                            contentAlignment = Alignment.Center,
+                        ) { Text("+", style = m(36.sp, 400, Color.White)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** El icono de «todas las apps» de Pliegue: cuatro cuadrados blancos. */
+@Composable
+private fun FourSquares(size: Dp) {
+    Canvas(Modifier.size(size)) {
+        val gap = this.size.width * 0.12f
+        val s = (this.size.width - gap) / 2f
+        val r = CornerRadius(s * 0.12f)
+        for (x in 0..1) for (y in 0..1) {
+            drawRoundRect(Color.White, Offset(x * (s + gap), y * (s + gap)), Size(s, s), r)
+        }
+    }
+}
+
+@Composable
+private fun BlackButton(text: String, onClick: () -> Unit) {
+    Text(
+        text, style = m(17.sp, 700, Orange),
+        modifier = Modifier.clip(RoundedCornerShape(22.dp)).background(Black).widgetClick(onClick = onClick).padding(horizontal = 22.dp, vertical = 12.dp),
+    )
+}
+
+
+// ---------- Calendario ----------
+
+@Composable
+private fun Calendario(state: HomeState, actions: LauncherActions, landscape: Boolean) {
+    val today = rememberNow().toLocalDate()
+    if (landscape) {
+        Row(Modifier.fillMaxSize()) {
+            MonthGrid(today, actions, Modifier.width(470.dp), rowHeight = 35.dp)
+            Spacer(Modifier.width(56.dp))
+            NextEvents(state, actions, today, Modifier.weight(1f), max = 3)
+        }
+    } else {
+        Column(Modifier.fillMaxSize()) {
+            MonthGrid(today, actions, Modifier.fillMaxWidth(), rowHeight = 44.dp)
+            Spacer(Modifier.height(24.dp))
+            NextEvents(state, actions, today, Modifier.fillMaxWidth(), max = 3)
+        }
+    }
+}
+
+@Composable
+private fun MonthGrid(today: LocalDate, actions: LauncherActions, modifier: Modifier, rowHeight: Dp) {
+    val first = today.withDayOfMonth(1)
+    val offset = first.dayOfWeek.value - 1
+    val start = first.minusDays(offset.toLong())
+    val weeks = (offset + today.lengthOfMonth() + 6) / 7
+    Column(modifier.widgetClick(onClickLabel = "Abrir el calendario") { actions.openCalendar(null) }) {
+        Text((first.month.getDisplayName(JavaTextStyle.FULL_STANDALONE, locale) + " " + today.year).uppercase(locale), style = m(21.sp, 800))
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Black).padding(vertical = 6.dp)) {
+            listOf("LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM").forEach {
+                Text(it, style = m(13.sp, 700, Color.White), textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            }
+        }
+        Box(contentAlignment = Alignment.Center) {
+            // El año en grande, de marca de agua, como en el tema original.
+            Text("${today.year}", style = m(rowHeight.value.sp * 3.4f, 800, Ink.copy(alpha = 0.09f)), maxLines = 1)
+            Column {
+                for (w in 0 until weeks) {
+                    Row(Modifier.fillMaxWidth().height(rowHeight), verticalAlignment = Alignment.CenterVertically) {
+                        for (d in 0 until 7) {
+                            val day = start.plusDays((w * 7 + d).toLong())
+                            val inMonth = day.month == today.month
+                            val isToday = day == today
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                Box(
+                                    Modifier.size(rowHeight - 4.dp).clip(RoundedCornerShape(8.dp)).background(if (isToday) Black else Color.Transparent),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        "${day.dayOfMonth}",
+                                        style = m(16.sp, if (isToday) 800 else 600, when { isToday -> Color.White; inMonth -> Ink; else -> Ink.copy(alpha = 0.35f) }),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NextEvents(state: HomeState, actions: LauncherActions, today: LocalDate, modifier: Modifier, max: Int) {
+    val is24 = is24Hour()
+    Column(modifier) {
+        SectionTitle("Próximos eventos")
+        Spacer(Modifier.height(12.dp))
+        when (state.calendar) {
+            CalendarUi.NoPermission -> {
+                Text("Tus eventos de hoy y de mañana aparecerán aquí.", style = m(18.sp, 600))
+                Spacer(Modifier.height(14.dp))
+                BlackButton("Permitir calendario") { actions.request(Permission.CALENDAR) }
+            }
+            is CalendarUi.Ready -> {
+                val events = (state.todayEvents + listOfNotNull(state.tomorrowEvent)).take(max)
+                if (events.isEmpty()) Text("Nada en el calendario hoy ni mañana.", style = m(18.sp, 600))
+                events.forEach { e -> EventCard(e, dayLabel(e, today) + " · " + eventTime(e, is24)) { actions.openCalendar(e) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventCard(e: CalendarEvent, sub: String, onClick: () -> Unit) {
+    val day = dayOf(e)
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp).height(70.dp).clip(RoundedCornerShape(16.dp)).background(Card).widgetClick(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.width(84.dp).fillMaxHeight().background(Black), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text("${day.dayOfMonth}", style = m(26.sp, 800, Color.White))
+            Text(day.month.getDisplayName(JavaTextStyle.SHORT, locale).replace(".", "").uppercase(locale), style = m(13.sp, 600, Color.White))
+        }
+        Box(Modifier.padding(start = 16.dp).size(8.dp).clip(CircleShape).background(Orange))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(e.title, style = m(18.sp, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Schedule, null, Modifier.size(14.dp), tint = Ink.copy(alpha = 0.6f))
+                Spacer(Modifier.width(5.dp))
+                Text(sub, style = m(14.sp, 500, Ink.copy(alpha = 0.65f)), maxLines = 1)
+            }
+        }
+    }
+}
+
+// ---------- Música ----------
+
+@Composable
+private fun Musica(state: HomeState, actions: LauncherActions, landscape: Boolean) {
+    val media = state.media
+    val ask = state.mediaSupported && !state.notificationAccess
+    val openApp = { if (media != null) actions.openMediaApp(media) else actions.openMusicApp() }
+    val disc = @Composable { size: Dp ->
+        Box(Modifier.widgetClick(onClickLabel = "Abrir la app de música", onClick = openApp)) { Vinyl(media, size) }
+    }
+    val controls = @Composable { mod: Modifier ->
+        Column(mod, horizontalAlignment = Alignment.CenterHorizontally) {
+            if (media != null) {
+                Progress(media)
+                Spacer(Modifier.height(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+                    PlainButton(Icons.Rounded.SkipPrevious, "Anterior", actions::mediaPrevious)
+                    Box(
+                        Modifier.size(84.dp).clip(CircleShape).background(Color.White).border(5.dp, Black, CircleShape)
+                            .widgetClick(onClickLabel = if (media.playing) "Pausa" else "Reproducir", onClick = actions::mediaPlayPause),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (media.playing) "Pausa" else "Reproducir", Modifier.size(40.dp), tint = Ink)
+                    }
+                    PlainButton(Icons.Rounded.SkipNext, "Siguiente", actions::mediaNext)
+                }
+            } else {
+                Text(
+                    when {
+                        ask -> "Para ver lo que suena y manejarlo desde aquí, activa el acceso a notificaciones."
+                        state.mediaSupported -> "Pon música en cualquier app y aparecerá aquí."
+                        else -> "Esta versión no lee lo que suena. Toca el disco para abrir tu app de música."
+                    },
+                    style = m(19.sp, 600), textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(16.dp))
+                if (ask) BlackButton("Activar acceso") { actions.request(Permission.NOTIFICATIONS_ACCESS) } else BlackButton("Abrir música", actions::openMusicApp)
+            }
+        }
+    }
+    if (landscape) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.width(40.dp))
+            disc(290.dp)
+            Spacer(Modifier.width(80.dp))
+            controls(Modifier.weight(1f))
+            Spacer(Modifier.width(40.dp))
+        }
+    } else {
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(16.dp))
+            disc(380.dp)
+            Spacer(Modifier.height(36.dp))
+            controls(Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** Disco de vinilo con la carátula en el centro; gira mientras suena. */
+@Composable
+private fun Vinyl(media: MediaInfo?, size: Dp) {
+    var angle by remember { mutableFloatStateOf(0f) }
+    val playing = media?.playing == true
+    LaunchedEffect(playing) {
+        if (!playing) return@LaunchedEffect
+        var last = 0L
+        // Fotograma a fotograma; en las pruebas automáticas este tipo de animación se detiene sola.
+        while (true) {
+            withInfiniteAnimationFrameMillis { ms ->
+                if (last != 0L) angle = (angle + (ms - last) * 360f / 9_000f) % 360f
+                last = ms
+            }
+        }
+    }
+    val art = media?.art
+    Box(Modifier.size(size)) {
+        Box(Modifier.fillMaxSize().padding(size * 0.04f).graphicsLayer { rotationZ = angle }) {
+            Canvas(Modifier.fillMaxSize()) {
+                val r = this.size.minDimension / 2f
+                drawCircle(Color(0xFF111111), r)
+                var g = r * 0.46f
+                while (g < r * 0.97f) {
+                    drawCircle(Color.White.copy(alpha = 0.07f), g, style = Stroke(1.dp.toPx()))
+                    g += r * 0.035f
+                }
+                drawCircle(Color.White.copy(alpha = 0.85f), r, style = Stroke(2.dp.toPx()))
+                if (art == null) drawCircle(Orange, r * 0.40f)
+            }
+            if (art != null) {
+                Image(art, null, Modifier.align(Alignment.Center).fillMaxSize(0.80f).clip(CircleShape), contentScale = ContentScale.Crop)
+            } else {
+                Icon(Icons.Rounded.MusicNote, null, Modifier.align(Alignment.Center).size(size * 0.18f), tint = Ink)
+            }
+            Canvas(Modifier.fillMaxSize()) {
+                val c = center
+                val r = this.size.minDimension / 2f
+                // Brillo que no gira con el disco, para que se note el movimiento.
+                drawCircle(Color(0xFF111111), r * 0.075f, c)
+                drawCircle(Color.White.copy(alpha = 0.9f), r * 0.075f, c, style = Stroke(2.dp.toPx()))
+                drawCircle(Color.White, r * 0.022f, c)
+            }
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val w = this.size.width
+            val r = w / 2f
+            drawArc(Color.White.copy(alpha = 0.06f), -60f, 40f, true, topLeft = Offset(w * 0.04f, w * 0.04f), size = Size(w * 0.92f, w * 0.92f))
+            drawArc(Color.White.copy(alpha = 0.06f), 120f, 40f, true, topLeft = Offset(w * 0.04f, w * 0.04f), size = Size(w * 0.92f, w * 0.92f))
+            // Brazo del tocadiscos.
+            val pivot = Offset(w * 0.90f, w * 0.10f)
+            val head = Offset(w * 0.70f, w * 0.40f)
+            drawLine(Color(0xFF3A3A3A), pivot, head, 5.dp.toPx(), cap = StrokeCap.Round)
+            drawLine(Color(0xFF3A3A3A), head, Offset(head.x - r * 0.06f, head.y + r * 0.10f), 9.dp.toPx(), cap = StrokeCap.Round)
+            drawCircle(Ink, r * 0.085f, pivot)
+            drawCircle(Orange, r * 0.085f, pivot, style = Stroke(4.dp.toPx()))
+        }
+    }
+}
+
+@Composable
+private fun Progress(media: MediaInfo) {
+    val tick = rememberTicker(media.playing)
+    val pos = remember(tick, media) { mediaPosition(media) }
+    val frac = if (media.durationMs > 0) (pos.toFloat() / media.durationMs).coerceIn(0f, 1f) else 0f
+    Column(Modifier.fillMaxWidth()) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Ink.copy(alpha = 0.25f)))
+            Box(Modifier.fillMaxWidth(frac).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Ink))
+            Box(Modifier.offset(x = (maxWidth - 18.dp) * frac).size(18.dp).clip(CircleShape).background(Black).border(3.dp, Color.White, CircleShape))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            Text(formatDuration(pos), style = m(14.sp, 700), modifier = Modifier.weight(1f))
+            if (media.durationMs > 0) Text(formatDuration(media.durationMs), style = m(14.sp, 700))
+        }
+    }
+}
+
+@Composable
+private fun PlainButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+    Box(Modifier.size(60.dp).clip(CircleShape).widgetClick(onClickLabel = description, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, description, Modifier.size(42.dp), tint = Ink)
+    }
+}
+
+// ---------- Tiempo ----------
+
+@Composable
+private fun Tiempo(state: HomeState, actions: LauncherActions, nav: HomeNav, landscape: Boolean) {
+    val w = state.weather
+    if (w !is WeatherUi.Ready) {
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(if (w is WeatherUi.NotSet) "Elige tu ciudad para ver la previsión." else "Cargando la previsión…", style = m(20.sp, 600))
+            if (w is WeatherUi.NotSet || w is WeatherUi.Error) {
+                Spacer(Modifier.height(14.dp))
+                BlackButton(if (w is WeatherUi.NotSet) "Elegir ciudad" else "Reintentar", if (w is WeatherUi.NotSet) nav.openSettings else actions::refreshWeather)
+            }
+        }
+        return
+    }
+    val place = state.settings.weatherPlace
+    val days = @Composable { mod: Modifier ->
+        Column(mod) {
+            SectionTitle("Previsión del tiempo")
+            Spacer(Modifier.height(12.dp))
+            val fmt = DateTimeFormatter.ofPattern("EEE d/MM", locale)
+            w.data.daily.drop(1).take(3).forEach { day ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).height(66.dp).clip(RoundedCornerShape(16.dp)).background(Card), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(84.dp).fillMaxHeight().background(Black), contentAlignment = Alignment.Center) {
+                        Icon(weatherIcon(day.code, true), null, Modifier.size(32.dp), tint = Color.White)
+                    }
+                    Column(Modifier.weight(1f).padding(horizontal = 18.dp)) {
+                        Text(day.date.format(fmt).replace(".", "").replaceFirstChar { it.titlecase(locale) }, style = m(15.sp, 500, Ink.copy(alpha = 0.7f)))
+                        Text(weatherDescription(day.code).lowercase(locale), style = m(18.sp, 700))
+                    }
+                    Column(Modifier.padding(end = 18.dp), horizontalAlignment = Alignment.End) {
+                        Text("Máx ${day.max}°", style = m(15.sp, 600))
+                        Text("Mín ${day.min}°", style = m(15.sp, 600))
+                    }
+                }
+            }
+        }
+    }
+    if (landscape) {
+        Row(Modifier.fillMaxSize()) {
+            WorldMap(place, actions, Modifier.width(540.dp))
+            Spacer(Modifier.width(56.dp))
+            days(Modifier.weight(1f))
+        }
+    } else {
+        Column(Modifier.fillMaxSize()) {
+            WorldMap(place, actions, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(24.dp))
+            days(Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** Mapamundi (Natural Earth, dominio público) con una cruz en la ciudad del tiempo. */
+@Composable
+private fun WorldMap(place: WeatherPlace?, actions: LauncherActions, modifier: Modifier) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("MAPAMUNDI", style = m(17.sp, 800))
+                if (place != null) {
+                    val country = place.detail.substringAfterLast(", ").takeIf { it.isNotBlank() }
+                    Text(listOfNotNull(country, place.name).joinToString(" - "), style = m(16.sp, 500, Ink.copy(alpha = 0.75f)), maxLines = 1)
+                }
+            }
+            Box(Modifier.size(44.dp).clip(CircleShape).widgetClick(onClickLabel = "Actualizar el tiempo", onClick = actions::refreshWeather), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Sync, "Actualizar el tiempo", Modifier.size(28.dp), tint = Ink)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().aspectRatio(MAP_W / MAP_H)) {
+            Image(painterResource(R.drawable.mapamundi), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+            if (place != null) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val x = ((place.longitude + 180.0) / 360.0 * size.width).toFloat()
+                    val y = ((MAP_TOP - place.latitude) / (MAP_TOP - MAP_BOTTOM) * size.height).toFloat()
+                    val line = Color(0xFFFFF1E2).copy(alpha = 0.85f)
+                    drawLine(line, Offset(x, 0f), Offset(x, size.height), 1.5.dp.toPx())
+                    drawLine(line, Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx())
+                    drawCircle(Orange, 6.dp.toPx(), Offset(x, y))
+                    drawCircle(Color.White, 6.dp.toPx(), Offset(x, y), style = Stroke(2.dp.toPx()))
+                }
+            }
+        }
+        if (place != null) {
+            Text(
+                "LON: %.3f   LAT: %.3f".format(locale, place.longitude, place.latitude),
+                style = m(13.sp, 700), modifier = Modifier.align(Alignment.End).padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+// Límites del dibujo del mapa (proyección equirrectangular, de 84° N a 58° S).
+private const val MAP_W = 1200f
+private const val MAP_H = 520f
+private const val MAP_TOP = 84.0
+private const val MAP_BOTTOM = -58.0

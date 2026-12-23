@@ -10,6 +10,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -143,6 +146,28 @@ class BehaviorTest {
             compose.waitForIdle()
             assertEquals("Desde $s", LauncherStyle.BENTO, rec.styleSet)
         }
+    }
+
+    @Test
+    fun pliegue_cambiarDePestana_noAbreNada_yElEventoSeComportaIgual() {
+        val rec = Recorder()
+        show(LauncherStyle.PLIEGUE, rec)
+        // Cada pestaña se pulsa desde otra, para que su nombre no se repita en la cabecera.
+        for (t in listOf("MÚSICA", "TIEMPO", "INICIO", "CALENDARIO")) {
+            compose.onNodeWithText(t).performClick()
+            compose.waitForIdle()
+        }
+        assertEquals("Cambiar de pestaña no debe abrir nada", emptyList<String>(), rec.calls)
+        // El evento sale en la cabecera («Primer evento») y en la lista; se prueba el de la lista.
+        compose.onAllNodesWithText("Reunión de prueba").onLast().performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Estilo de hoy").assertIsDisplayed()
+        assertEquals("Mantener pulsado no abre el calendario", 0, rec.calendarOpened)
+        compose.onNodeWithContentDescription("Cerrar").performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Reunión de prueba").onLast().performClick()
+        compose.waitForIdle()
+        assertEquals(1, rec.calendarOpened)
     }
 
     /** Ningún estilo debe abrir nada solo por dibujarse (el fallo de Enfoque abría el calendario). */

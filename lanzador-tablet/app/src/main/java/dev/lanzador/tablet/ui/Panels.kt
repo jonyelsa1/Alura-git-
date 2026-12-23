@@ -98,6 +98,7 @@ fun thumbnailFor(style: LauncherStyle): Int = when (style) {
     LauncherStyle.EXPRESIVO -> R.drawable.estilo_expresivo
     LauncherStyle.BENTO -> R.drawable.estilo_bento
     LauncherStyle.ENFOQUE -> R.drawable.estilo_enfoque
+    LauncherStyle.PLIEGUE -> R.drawable.estilo_pliegue
 }
 
 private val noRipple: MutableInteractionSource
@@ -150,13 +151,14 @@ fun StylePicker(visible: Boolean, state: HomeState, actions: LauncherActions, on
                     }
                     Spacer(Modifier.height(18.dp))
                     BoxWithConstraints {
-                        val perRow = if (maxWidth > 700.dp) 4 else 2
+                        val perRow = if (maxWidth > 700.dp) LauncherStyle.entries.size else 2
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             LauncherStyle.entries.chunked(perRow).forEach { row ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     row.forEach { s ->
                                         StyleCard(s, s == state.style, { actions.setStyle(s); onClose() }, Modifier.weight(1f), big = true)
                                     }
+                                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
                         }
@@ -261,14 +263,18 @@ private fun SettingsContent(state: HomeState, actions: LauncherActions, onClose:
             LauncherStyle.entries.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { st -> StyleCard(st, st == state.style, { actions.setStyle(st) }, Modifier.weight(1f)) }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            SwitchRow("Un estilo distinto cada día", "Cristal, Expresivo, Bento y Enfoque, por turnos", s.dailyRotation) { v ->
+            SwitchRow("Un estilo distinto cada día", "Los cinco estilos, por turnos", s.dailyRotation) { v ->
                 actions.updateSettings { it.copy(dailyRotation = v) }
             }
             SwitchRow("Pantalla completa", "Oculta la barra de Android de abajo en el escritorio. Desliza desde el borde inferior para verla un momento.", s.fullScreen) { v ->
                 actions.updateSettings { it.copy(fullScreen = v) }
             }
+
+            Section("Tu perfil (estilo Pliegue)")
+            ProfileEditor(state, actions)
 
             Section("Fondo")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -341,6 +347,32 @@ private fun SettingsContent(state: HomeState, actions: LauncherActions, onClose:
             Text("Lanzador ${dev.lanzador.tablet.BuildConfig.VERSION_NAME} · Tiempo de Open-Meteo.com (CC BY 4.0)", style = MaterialTheme.typography.labelMedium.copy(color = scheme.outline))
         }
     }
+}
+
+@Composable
+private fun ProfileEditor(state: HomeState, actions: LauncherActions) {
+    val scheme = MaterialTheme.colorScheme
+    var name by remember(state.settings.userName) { mutableStateOf(state.settings.userName) }
+    OutlinedTextField(
+        value = name, onValueChange = { name = it.take(40) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text("Tu nombre") }, shape = RoundedCornerShape(16.dp),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { actions.updateSettings { it.copy(userName = name.trim()) } }),
+        trailingIcon = {
+            if (name.trim() != state.settings.userName) TextButton(onClick = { actions.updateSettings { it.copy(userName = name.trim()) } }) { Text("Guardar") }
+        },
+    )
+    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        FilledTonalButton(onClick = actions::pickProfilePhoto) { Text(if (state.settings.userPhoto == null) "Elegir foto" else "Cambiar foto") }
+        if (state.settings.userPhoto != null) {
+            Spacer(Modifier.width(8.dp))
+            TextButton(onClick = { actions.updateSettings { it.copy(userPhoto = null) } }) { Text("Quitar foto") }
+        }
+    }
+    Text(
+        "Salen arriba en el estilo Pliegue, con la ciudad del tiempo. Se quedan solo en la tablet.",
+        style = MaterialTheme.typography.bodySmall.copy(color = scheme.onSurfaceVariant), modifier = Modifier.padding(top = 6.dp),
+    )
 }
 
 @Composable

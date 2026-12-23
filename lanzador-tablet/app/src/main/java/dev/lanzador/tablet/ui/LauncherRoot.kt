@@ -28,6 +28,7 @@ fun LauncherRoot(vm: LauncherViewModel) {
     val calendar by vm.calendar.collectAsStateWithLifecycle()
     val photos by vm.photos.collectAsStateWithLifecycle()
     val device by vm.device.collectAsStateWithLifecycle()
+    val deviceInfo by vm.deviceInfo.collectAsStateWithLifecycle()
     val access by vm.notificationAccess.collectAsStateWithLifecycle()
     val media by NotificationHub.media.collectAsStateWithLifecycle()
     val notifications by NotificationHub.notifications.collectAsStateWithLifecycle()
@@ -61,6 +62,7 @@ fun LauncherRoot(vm: LauncherViewModel) {
         homePresses = homePresses,
         loadingApps = !loaded,
         mediaSupported = dev.lanzador.tablet.BuildConfig.NOTIFICACIONES,
+        deviceInfo = deviceInfo,
     )
     LauncherScreen(state = state, actions = actions)
 }

@@ -37,6 +37,7 @@ enum class LauncherStyle(val label: String, val description: String) {
     EXPRESIVO("Expresivo", "Formas onduladas y colores pastel"),
     BENTO("Bento", "Bloques de cristal oscuro con acento ámbar"),
     ENFOQUE("Enfoque", "Negro, reloj de puntos y apps en lista"),
+    PLIEGUE("Pliegue", "Cabecera negra doblada sobre fondo naranja"),
 }
 
 enum class WallpaperMode(val label: String) {
@@ -77,6 +78,9 @@ data class LauncherSettings(
     val timerMinutes: Int = 25,
     /** Oculta la barra de Android de abajo mientras se ve el escritorio. */
     val fullScreen: Boolean = true,
+    /** Nombre y foto para la cabecera del estilo Pliegue (se quedan en la tablet). */
+    val userName: String = "",
+    val userPhoto: String? = null,
     val firstRunDone: Boolean = false,
 ) {
     fun effectiveStyle(today: LocalDate = LocalDate.now()): LauncherStyle =
@@ -95,6 +99,25 @@ data class WeatherNow(
     val max: Int,
     val min: Int,
     val hourly: List<HourForecast> = emptyList(),
+    val humidity: Int? = null,
+    val windKmh: Int? = null,
+    val feelsLike: Int? = null,
+    val daily: List<DayForecast> = emptyList(),
+)
+
+@Immutable
+data class DayForecast(val date: LocalDate, val code: Int, val max: Int, val min: Int)
+
+/** Datos para «Info de la tablet» del estilo Pliegue. */
+@Immutable
+data class DeviceInfo(
+    val model: String = "",
+    val android: String = "",
+    val cpu: String = "",
+    val ramUsedGb: Double = 0.0,
+    val ramTotalGb: Double = 0.0,
+    val storageUsedGb: Double = 0.0,
+    val storageTotalGb: Double = 0.0,
 )
 
 sealed interface WeatherUi {

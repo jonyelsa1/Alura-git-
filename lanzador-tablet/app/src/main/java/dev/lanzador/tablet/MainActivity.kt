@@ -42,6 +42,10 @@ class MainActivity : ComponentActivity() {
         if (uri != null) saveWallpaper(uri)
     }
 
+    private val pickAvatar = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) saveProfilePhoto(uri)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -78,6 +82,32 @@ class MainActivity : ComponentActivity() {
     }
 
     fun pickWallpaper() = pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+
+    fun pickProfilePhoto() = pickAvatar.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+
+    /** Foto del estilo Pliegue: se guarda recortada en cuadrado de 512 px dentro de la app. */
+    private fun saveProfilePhoto(uri: Uri) {
+        lifecycleScope.launch {
+            val path = withContext(Dispatchers.IO) {
+                runCatching {
+                    val source = android.graphics.ImageDecoder.createSource(contentResolver, uri)
+                    val bmp = android.graphics.ImageDecoder.decodeBitmap(source) { d, info, _ ->
+                        d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                        val scale = 512f / minOf(info.size.width, info.size.height)
+                        if (scale < 1f) d.setTargetSize((info.size.width * scale).toInt(), (info.size.height * scale).toInt())
+                    }
+                    val side = minOf(bmp.width, bmp.height)
+                    val square = android.graphics.Bitmap.createBitmap(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side)
+                    filesDir.listFiles { f -> f.name.startsWith("perfil_") }?.forEach { it.delete() }
+                    val file = File(filesDir, "perfil_${System.currentTimeMillis()}.jpg")
+                    file.outputStream().use { square.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+                    file.absolutePath
+                }.getOrNull()
+            }
+            if (path == null) Toast.makeText(this@MainActivity, "No se pudo usar esa foto", Toast.LENGTH_SHORT).show()
+            else viewModel.prefs.updateSettings { it.copy(userPhoto = path) }
+        }
+    }
 
     /** Copia la foto elegida dentro de la app (el permiso del selector es temporal). */
     private fun saveWallpaper(uri: Uri) {

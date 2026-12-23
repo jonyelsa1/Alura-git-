@@ -99,6 +99,8 @@ class LauncherPrefs private constructor(context: Context) {
             putString("weather_place", next.weatherPlace?.encode())
             putInt("timer_minutes", next.timerMinutes)
             putBoolean("full_screen", next.fullScreen)
+            putString("user_name", next.userName)
+            putString("user_photo", next.userPhoto)
             putBoolean("first_run_done", next.firstRunDone)
         }
     }
@@ -185,6 +187,8 @@ class LauncherPrefs private constructor(context: Context) {
         weatherPlace = WeatherPlace.decode(sp.getString("weather_place", null)),
         timerMinutes = sp.getInt("timer_minutes", 25),
         fullScreen = sp.getBoolean("full_screen", true),
+        userName = sp.getString("user_name", "").orEmpty(),
+        userPhoto = sp.getString("user_photo", null),
         firstRunDone = sp.getBoolean("first_run_done", false),
     )
 

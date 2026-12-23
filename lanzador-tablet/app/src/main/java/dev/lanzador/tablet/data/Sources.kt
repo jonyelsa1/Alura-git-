@@ -156,6 +156,25 @@ object PhotoSource {
 /** Estado de Wi-Fi, Bluetooth, No molestar, linterna, giro y almacenamiento. */
 object DeviceSource {
 
+    /** Modelo, Android, procesador, memoria y almacenamiento para el estilo Pliegue. */
+    fun info(context: Context): DeviceInfo = runCatching {
+        val gb = 1024.0 * 1024.0 * 1024.0
+        val mem = android.app.ActivityManager.MemoryInfo()
+        context.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(mem)
+        val fs = StatFs(Environment.getDataDirectory().path)
+        val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else Build.HARDWARE
+        val cores = Runtime.getRuntime().availableProcessors()
+        DeviceInfo(
+            model = "${Build.MANUFACTURER}, ${Build.MODEL}".uppercase(),
+            android = Build.VERSION.RELEASE,
+            cpu = listOf(soc.takeIf { it.isNotBlank() && it != Build.UNKNOWN }?.uppercase(), "$cores núcleos").filterNotNull().joinToString(" · "),
+            ramUsedGb = (mem.totalMem - mem.availMem) / gb,
+            ramTotalGb = mem.totalMem / gb,
+            storageUsedGb = (fs.totalBytes - fs.availableBytes) / gb,
+            storageTotalGb = fs.totalBytes / gb,
+        )
+    }.getOrDefault(DeviceInfo())
+
     fun read(context: Context, torchOn: Boolean): DeviceToggles {
         val wifi = runCatching { context.getSystemService(WifiManager::class.java)?.isWifiEnabled == true }.getOrDefault(false)
         val bt = runCatching { context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true }.getOrDefault(false)

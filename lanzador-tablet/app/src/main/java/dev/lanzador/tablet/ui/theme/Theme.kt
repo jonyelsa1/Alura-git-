@@ -25,6 +25,17 @@ val Inter = variable(R.font.inter, 100..900 step 100)
 val Outfit = variable(R.font.outfit, 100..900 step 100)
 val SpaceGrotesk = variable(R.font.space_grotesk, 300..700 step 100)
 val RobotoFlex = variable(R.font.roboto_flex, 100..1000 step 100)
+/** Montserrat en archivos fijos por grosor: así el grosor sale igual en cualquier Android. */
+val Montserrat = FontFamily(
+    Font(R.font.montserrat_300, FontWeight.Light),
+    Font(R.font.montserrat_400, FontWeight.Normal),
+    Font(R.font.montserrat_500, FontWeight.Medium),
+    Font(R.font.montserrat_600, FontWeight.SemiBold),
+    Font(R.font.montserrat_700, FontWeight.Bold),
+    Font(R.font.montserrat_800, FontWeight.ExtraBold),
+)
+/** Fuente del reloj de Pliegue (Audiowide, licencia OFL). */
+val Audiowide = FontFamily(Font(R.font.audiowide, FontWeight.Normal))
 
 @OptIn(ExperimentalTextApi::class)
 val RobotoFlexWide = FontFamily(
@@ -92,11 +103,22 @@ private val EnfoqueScheme = darkColorScheme(
     outline = Color(0xFF3A3A3A), outlineVariant = Color(0xFF242424),
 )
 
+private val PliegueScheme = lightColorScheme(
+    primary = Color(0xFFB5600B), onPrimary = Color.White,
+    primaryContainer = Color(0xFFFFDDB8), onPrimaryContainer = Color(0xFF2E1500),
+    secondary = Color(0xFF1A1208), secondaryContainer = Color(0xFFF5C58A), onSecondaryContainer = Color(0xFF2E1500),
+    surface = Color(0xFFFFF6EC), onSurface = Color(0xFF1A1208), onSurfaceVariant = Color(0xFF5A4632),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFFF1E2), surfaceContainer = Color(0xFFF8E6D2),
+    surfaceContainerHigh = Color(0xFFF2DCC4), surfaceContainerHighest = Color(0xFFEBD2B7),
+    outline = Color(0xFF8A735C), outlineVariant = Color(0xFFD9C2A8),
+)
+
 fun schemeFor(style: LauncherStyle): ColorScheme = when (style) {
     LauncherStyle.CRISTAL -> CristalScheme
     LauncherStyle.EXPRESIVO -> ExpresivoScheme
     LauncherStyle.BENTO -> BentoScheme
     LauncherStyle.ENFOQUE -> EnfoqueScheme
+    LauncherStyle.PLIEGUE -> PliegueScheme
 }
 
 fun familyFor(style: LauncherStyle): FontFamily = when (style) {
@@ -104,6 +126,7 @@ fun familyFor(style: LauncherStyle): FontFamily = when (style) {
     LauncherStyle.EXPRESIVO -> RobotoFlex
     LauncherStyle.BENTO -> Inter
     LauncherStyle.ENFOQUE -> SpaceGrotesk
+    LauncherStyle.PLIEGUE -> Montserrat
 }
 
 /** ¿Los iconos de la barra de estado deben ser oscuros en este estilo? */
