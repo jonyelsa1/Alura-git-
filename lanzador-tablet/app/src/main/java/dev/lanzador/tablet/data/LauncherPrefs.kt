@@ -97,6 +97,7 @@ class LauncherPrefs private constructor(context: Context) {
             putString("wallpaper_mode", next.wallpaperMode.name)
             putString("wallpaper_photo", next.wallpaperPhoto)
             putString("weather_place", next.weatherPlace?.encode())
+            putString("second_place", next.secondPlace?.encode())
             putInt("timer_minutes", next.timerMinutes)
             putBoolean("full_screen", next.fullScreen)
             putString("user_name", next.userName)
@@ -185,6 +186,7 @@ class LauncherPrefs private constructor(context: Context) {
             ?: WallpaperMode.STYLE,
         wallpaperPhoto = sp.getString("wallpaper_photo", null),
         weatherPlace = WeatherPlace.decode(sp.getString("weather_place", null)),
+        secondPlace = WeatherPlace.decode(sp.getString("second_place", null)),
         timerMinutes = sp.getInt("timer_minutes", 25),
         fullScreen = sp.getBoolean("full_screen", true),
         userName = sp.getString("user_name", "").orEmpty(),

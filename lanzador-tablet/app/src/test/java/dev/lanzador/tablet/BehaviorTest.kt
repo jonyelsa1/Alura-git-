@@ -13,6 +13,10 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -61,6 +65,8 @@ private class Recorder : LauncherActions {
     override fun webSearch(query: String) { calls += "webSearch" }
     override fun voiceSearch() { calls += "voiceSearch" }
     override fun mediaPlayPause() { calls += "mediaPlayPause" }
+    var replaced: Pair<Int, String>? = null
+    override fun replaceFavorite(slot: Int, app: AppEntry) { calls += "replaceFavorite"; replaced = slot to app.label }
     override fun timerStart() { calls += "timerStart" }
     override fun openPhoto(photos: PhotoUi) { calls += "openPhoto" }
     override fun expandNotifications() { calls += "expandNotifications" }
@@ -168,6 +174,60 @@ class BehaviorTest {
         compose.onAllNodesWithText("Reunión de prueba").onLast().performClick()
         compose.waitForIdle()
         assertEquals(1, rec.calendarOpened)
+    }
+
+    @Test
+    fun pliegue_cambiarLaAppDeUnCuadro() {
+        val rec = Recorder()
+        val apps = listOf("Chrome", "Tidal", "Teléfono").mapIndexed { i, label -> app(i, label) }
+        compose.setContent {
+            CompositionLocalProvider(LocalFixedTime provides LocalDateTime.of(2026, 11, 21, 10, 5)) {
+                val st = state(LauncherStyle.PLIEGUE).copy(apps = apps, favorites = listOf(apps[0], apps[2]), favoriteKeys = setOf(apps[0].key, apps[2].key))
+                LauncherScreen(st, rec, backdropOverride = Backdrop.None)
+            }
+        }
+        // Mantener pulsado el cuadro de Chrome → «Cambiar por otra app» → elegir Tidal.
+        compose.onAllNodes(clickLabel("Abrir Chrome")).onFirst().performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Cambiar por otra app").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Cuadro 1 · ahora: Chrome").assertIsDisplayed()
+        compose.onNodeWithText("Tidal").performClick()
+        compose.waitForIdle()
+        assertEquals(0 to "Tidal", rec.replaced)
+        assertEquals(0, compose.onAllNodesWithText("ELIGE").fetchSemanticsNodes().size)
+        // Un cuadro vacío abre el selector directamente, para el hueco que toca.
+        compose.onAllNodes(clickLabel("Elegir app para este cuadro")).onFirst().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Cuadro 3 · vacío").assertIsDisplayed()
+        assertEquals("No abre ninguna app al elegir", listOf("replaceFavorite"), rec.calls)
+    }
+
+    @Test
+    fun silueta_quitaElFondoYDejaElDibujo() {
+        val w = 40
+        // Fondo azul opaco con un cuadrado amarillo en el centro.
+        val px = IntArray(w * w) { i -> val x = i % w; val y = i / w; if (x in 14..25 && y in 14..25) 0xFFFFD000.toInt() else 0xFF1E3A8A.toInt() }
+        val out = dev.lanzador.tablet.data.Silhouette.make(px, w, w)!!
+        assertEquals("centro opaco", 255, out[20 * w + 20] ushr 24)
+        assertEquals("fondo transparente", 0, out[4 * w + 4] ushr 24)
+        assertEquals("blanco", 0xFFFFFF, out[20 * w + 20] and 0xFFFFFF)
+        // Sin fondo: la silueta es la forma tal cual.
+        val disk = IntArray(w * w) { i -> val x = i % w - 20; val y = i / w - 20; if (x * x + y * y < 100) 0xFFE53935.toInt() else 0 }
+        val out2 = dev.lanzador.tablet.data.Silhouette.make(disk, w, w)!!
+        assertEquals(255, out2[20 * w + 20] ushr 24)
+        assertEquals(0, out2[0] ushr 24)
+    }
+
+    private fun clickLabel(label: String) = SemanticsMatcher("acción de toque «$label»") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
+
+    private fun app(i: Int, label: String): AppEntry {
+        val bmp = android.graphics.Bitmap.createBitmap(48, 48, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+        return AppEntry(
+            key = "demo.app$i/.Main#0", label = label, packageName = "demo.app$i",
+            component = android.content.ComponentName("demo.app$i", "demo.app$i.Main"), user = android.os.Process.myUserHandle(),
+            icon = bmp, glyph = bmp, foreground = null, tint = 0xFF888888.toInt(), category = -1, isSystem = false, isWorkProfile = false,
+        )
     }
 
     /** Ningún estilo debe abrir nada solo por dibujarse (el fallo de Enfoque abría el calendario). */

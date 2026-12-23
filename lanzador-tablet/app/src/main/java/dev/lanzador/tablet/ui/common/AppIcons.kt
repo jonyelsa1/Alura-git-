@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.DropdownMenu
@@ -52,7 +53,8 @@ import dev.lanzador.tablet.ui.HomeState
 import dev.lanzador.tablet.ui.LauncherActions
 
 /** Contexto del menú de una app: en qué lista está y en qué posición, para «Mover». */
-data class TileMenuContext(val kind: AppListKind? = null, val index: Int = -1, val size: Int = 0)
+/** Dónde está el icono. Con [onReplace], el menú ofrece «Cambiar por otra app» (cuadros de Pliegue). */
+data class TileMenuContext(val kind: AppListKind? = null, val index: Int = -1, val size: Int = 0, val onReplace: (() -> Unit)? = null)
 
 /**
  * Zona pulsable de una app: toque para abrir, pulsación larga para el menú con
@@ -113,6 +115,10 @@ private fun AppMenu(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
+        context.onReplace?.let { replace ->
+            MenuEntry("Cambiar por otra app", Icons.Rounded.SwapHoriz) { onDismiss(); replace() }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+        }
         shortcuts.forEach { s ->
             MenuEntry(s.label, Icons.Rounded.Bolt) { onDismiss(); actions.startShortcut(s); onLaunched() }
         }
@@ -154,12 +160,15 @@ private fun MenuEntry(text: String, icon: ImageVector, onClick: () -> Unit) {
  * si existe (Android 13+), si no la capa delantera, y si no el icono entero.
  */
 @Composable
-fun AppGlyph(app: AppEntry, box: Dp, tint: Color, monochromeFallback: Boolean = false) {
+fun AppGlyph(app: AppEntry, box: Dp, tint: Color, monochromeFallback: Boolean = false, uniform: Boolean = false) {
     val glyph = app.glyph
     val fg = app.foreground
+    val silhouette = app.silhouette
     val gray = if (monochromeFallback) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null
     when {
         glyph != null -> Image(glyph, contentDescription = null, modifier = Modifier.size(box * 0.72f), colorFilter = ColorFilter.tint(tint))
+        // Con [uniform], las apps sin capa monocroma se ven en silueta del mismo color.
+        uniform && silhouette != null -> Image(silhouette, contentDescription = null, modifier = Modifier.size(box * 0.42f), colorFilter = ColorFilter.tint(tint))
         fg != null -> Image(fg, contentDescription = null, modifier = Modifier.size(box * 0.92f), colorFilter = gray)
         else -> Image(app.icon, contentDescription = null, modifier = Modifier.size(box * 0.6f).clip(CircleShape), colorFilter = gray)
     }
@@ -186,13 +195,13 @@ fun GlassAppIcon(app: AppEntry, size: Dp, tinted: Boolean = false, badge: Int = 
 
 /** Icono sobre una forma de color pastel derivado del propio icono (Expresivo). */
 @Composable
-fun ShapedAppIcon(app: AppEntry, size: Dp, shape: Shape, container: Color? = null, content: Color? = null, badge: Int = 0) {
+fun ShapedAppIcon(app: AppEntry, size: Dp, shape: Shape, container: Color? = null, content: Color? = null, badge: Int = 0, uniform: Boolean = false) {
     val base = Color(app.tint)
     val bg = container ?: lerp(base, Color.White, 0.72f)
     val fg = content ?: lerp(base, Color.Black, 0.62f)
     Box {
         Box(Modifier.size(size).clip(shape).background(bg), contentAlignment = Alignment.Center) {
-            AppGlyph(app, size, fg)
+            AppGlyph(app, size, fg, uniform = uniform)
         }
         if (badge > 0) Badge(badge, Modifier.align(Alignment.TopEnd))
     }

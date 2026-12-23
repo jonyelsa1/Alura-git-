@@ -31,6 +31,8 @@ data class HomeState(
     val settings: LauncherSettings = LauncherSettings(),
     val style: LauncherStyle = LauncherStyle.CRISTAL,
     val weather: WeatherUi = WeatherUi.NotSet,
+    /** Tiempo del segundo lugar (ajuste «Segundo lugar»). */
+    val weather2: WeatherUi = WeatherUi.NotSet,
     val battery: BatteryState? = null,
     val nextAlarmMillis: Long? = null,
     val calendar: CalendarUi = CalendarUi.NoPermission,
@@ -78,6 +80,7 @@ fun buildHomeState(
     loadingApps: Boolean,
     mediaSupported: Boolean = true,
     deviceInfo: dev.lanzador.tablet.data.DeviceInfo = dev.lanzador.tablet.data.DeviceInfo(),
+    weather2: WeatherUi = WeatherUi.NotSet,
 ): HomeState {
     val byKey = apps.associateBy { it.key }
     val visible = apps.filter { it.key !in hiddenKeys }
@@ -112,6 +115,7 @@ fun buildHomeState(
         loadingApps = loadingApps,
         mediaSupported = mediaSupported,
         deviceInfo = deviceInfo,
+        weather2 = weather2,
     )
 }
 
@@ -138,6 +142,8 @@ interface LauncherActions {
     fun toggleFavorite(app: AppEntry) {}
     fun toggleDock(app: AppEntry) {}
     fun move(kind: AppListKind, app: AppEntry, delta: Int) {}
+    /** Pone [app] en el hueco [slot] de favoritos (si ya estaba en otro, se intercambian). */
+    fun replaceFavorite(slot: Int, app: AppEntry) {}
     fun setHidden(app: AppEntry, hidden: Boolean) {}
     fun openAppInfo(app: AppEntry) {}
     fun uninstall(app: AppEntry) {}

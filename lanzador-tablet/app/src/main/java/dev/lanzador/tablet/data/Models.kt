@@ -30,6 +30,11 @@ data class AppEntry(
     val category: Int,
     val isSystem: Boolean,
     val isWorkProfile: Boolean,
+    /**
+     * Silueta blanca sacada del icono cuando la app no trae capa monocroma,
+     * recortada a su contenido. Sirve para que todos los iconos se vean iguales.
+     */
+    val silhouette: ImageBitmap? = null,
 )
 
 enum class LauncherStyle(val label: String, val description: String) {
@@ -81,6 +86,8 @@ data class LauncherSettings(
     /** Nombre y foto para la cabecera del estilo Pliegue (se quedan en la tablet). */
     val userName: String = "",
     val userPhoto: String? = null,
+    /** Segundo lugar (p. ej. donde vive la familia): su hora y su tiempo en el estilo Pliegue. */
+    val secondPlace: WeatherPlace? = null,
     val firstRunDone: Boolean = false,
 ) {
     fun effectiveStyle(today: LocalDate = LocalDate.now()): LauncherStyle =
@@ -103,6 +110,8 @@ data class WeatherNow(
     val windKmh: Int? = null,
     val feelsLike: Int? = null,
     val daily: List<DayForecast> = emptyList(),
+    /** Zona horaria del lugar según Open-Meteo, p. ej. «America/Lima». */
+    val timezone: String? = null,
 )
 
 @Immutable

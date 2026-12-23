@@ -18,6 +18,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.IntSize
 import dev.lanzador.tablet.ui.styles.LocalPliegueTab
+import dev.lanzador.tablet.ui.styles.LocalPickingSlot
+import dev.lanzador.tablet.data.Silhouette
 import dev.lanzador.tablet.ui.styles.PliegueTab
 import dev.lanzador.tablet.data.DayForecast
 import dev.lanzador.tablet.data.DeviceInfo
@@ -93,6 +95,7 @@ class ScreenshotTest {
     @Test fun pliegueCalendario() = shot("pliegue-calendario", LauncherStyle.PLIEGUE, tab = PliegueTab.CALENDARIO)
     @Test fun pliegueMusica() = shot("pliegue-musica", LauncherStyle.PLIEGUE, tab = PliegueTab.MUSICA)
     @Test fun pliegueTiempo() = shot("pliegue-tiempo", LauncherStyle.PLIEGUE, tab = PliegueTab.TIEMPO)
+    @Test fun pliegueElegirApp() = shot("pliegue-elegir-app", LauncherStyle.PLIEGUE, picking = 1)
     @Test fun pliegueCajon() = shot("pliegue-cajon", LauncherStyle.PLIEGUE, Overlay.DRAWER)
 
     @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
@@ -110,11 +113,11 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
     fun expresivoVertical() = shot("expresivo-vertical", LauncherStyle.EXPRESIVO, w = 1200, h = 1920)
 
-    private fun shot(name: String, style: LauncherStyle, overlay: Overlay = Overlay.NONE, w: Int = 1920, h: Int = 1200, tab: PliegueTab = PliegueTab.INICIO) {
+    private fun shot(name: String, style: LauncherStyle, overlay: Overlay = Overlay.NONE, w: Int = 1920, h: Int = 1200, tab: PliegueTab = PliegueTab.INICIO, picking: Int? = null) {
         val state = sampleState(style)
         val backdrop = makeBackdrop(style, WallpaperMode.STYLE, null, IntSize(w, h), 1.5f)
         compose.setContent {
-            CompositionLocalProvider(LocalFixedTime provides time, LocalPliegueTab provides tab) {
+            CompositionLocalProvider(LocalFixedTime provides time, LocalPliegueTab provides tab, LocalPickingSlot provides picking) {
                 LauncherScreen(state, PreviewActions, initialOverlay = overlay, backdropOverride = backdrop)
             }
         }
@@ -128,11 +131,11 @@ class ScreenshotTest {
         val pkg = { label: String -> apps.first { it.label == label }.packageName }
         return buildHomeState(
             apps = apps,
-            favoriteKeys = listOf("Teléfono", "Chrome", "Claude", "JW Library", "Temporizador", "Fotos", "YouTube", "WhatsApp", "Ajustes").map(key),
+            favoriteKeys = listOf("Teléfono", "Chrome", "Claude", "JW Library", "Temporizador", "Fotos", "YouTube", "WhatsApp", "Ajustes", "Mapas", "Calendario").map(key),
             dockKeys = listOf("WhatsApp", "Gmail", "Calendario", "Cámara", "Notas", "Música").map(key),
             hiddenKeys = emptySet(),
             usage = mapOf(key("Claude") to 9, key("Chrome") to 7, key("JW Library") to 5, key("YouTube") to 3, key("Temporizador") to 3, key("WhatsApp") to 2),
-            settings = LauncherSettings(style = style, weatherPlace = WeatherPlace("Madrid", "Comunidad de Madrid, España", 40.4, -3.7), firstRunDone = true, userName = "Alex García"),
+            settings = LauncherSettings(style = style, weatherPlace = WeatherPlace("Madrid", "Comunidad de Madrid, España", 40.4, -3.7), firstRunDone = true, userName = "Alex García", secondPlace = WeatherPlace("Lima", "Lima, Perú", -12.05, -77.04)),
             style = style,
             weather = WeatherUi.Ready(
                 WeatherNow(
@@ -171,6 +174,7 @@ class ScreenshotTest {
             darkTextOnWallpaper = false,
             homePresses = 0,
             loadingApps = false,
+            weather2 = WeatherUi.Ready(WeatherNow("Lima", 22, 1, true, 24, 18, timezone = "America/Lima")),
             deviceInfo = DeviceInfo("TECLAST, T65MAX", "14", "T606 · 8 núcleos", 4.21, 7.62, 38.0, 118.0),
         )
     }
@@ -190,6 +194,7 @@ class ScreenshotTest {
             category = category,
             isSystem = false,
             isWorkProfile = false,
+            silhouette = if (!withGlyph) Silhouette.from(letterIcon(label, color, background = true, ring = true))?.asImageBitmap() else null,
         )
     }
 

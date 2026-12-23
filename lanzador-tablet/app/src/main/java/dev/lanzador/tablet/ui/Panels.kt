@@ -295,7 +295,14 @@ private fun SettingsContent(state: HomeState, actions: LauncherActions, onClose:
             }
 
             Section("Tiempo")
-            WeatherPlacePicker(state, actions)
+            WeatherPlacePicker(state.settings.weatherPlace, "Sin ubicación", actions) { p -> actions.updateSettings { it.copy(weatherPlace = p) } }
+
+            Section("Segundo lugar (estilo Pliegue)")
+            WeatherPlacePicker(state.settings.secondPlace, "Ninguno", actions) { p -> actions.updateSettings { it.copy(secondPlace = p) } }
+            Text(
+                "Su hora y su tiempo salen debajo de tu nombre y en la pestaña Tiempo.",
+                style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant), modifier = Modifier.padding(top = 6.dp),
+            )
 
             Section("Temporizador de enfoque")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -422,14 +429,13 @@ private fun ActionRow(icon: ImageVector, title: String, subtitle: String, onClic
 }
 
 @Composable
-private fun WeatherPlacePicker(state: HomeState, actions: LauncherActions) {
+private fun WeatherPlacePicker(place: WeatherPlace?, emptyText: String, actions: LauncherActions, onSet: (WeatherPlace?) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var searching by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<WeatherPlace>>(emptyList()) }
     var message by remember { mutableStateOf<String?>(null) }
-    val place = state.settings.weatherPlace
     val search: () -> Unit = {
         if (query.isNotBlank() && !searching) {
             scope.launch {
@@ -450,8 +456,8 @@ private fun WeatherPlacePicker(state: HomeState, actions: LauncherActions) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.LocationOn, null, tint = scheme.primary)
         Spacer(Modifier.width(10.dp))
-        Text(place?.let { listOf(it.name, it.detail).filter(String::isNotBlank).joinToString(", ") } ?: "Sin ubicación", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        if (place != null) TextButton(onClick = { actions.updateSettings { it.copy(weatherPlace = null) } }) { Text("Quitar") }
+        Text(place?.let { listOf(it.name, it.detail).filter(String::isNotBlank).joinToString(", ") } ?: emptyText, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        if (place != null) TextButton(onClick = { onSet(null) }) { Text("Quitar") }
     }
     Spacer(Modifier.height(10.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -469,7 +475,7 @@ private fun WeatherPlacePicker(state: HomeState, actions: LauncherActions) {
     results.forEach { r ->
         Column(
             Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(14.dp))
-                .clickable { actions.updateSettings { it.copy(weatherPlace = r) }; results = emptyList(); query = "" }
+                .clickable { onSet(r); results = emptyList(); query = "" }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             Text(r.name, style = MaterialTheme.typography.bodyLarge)

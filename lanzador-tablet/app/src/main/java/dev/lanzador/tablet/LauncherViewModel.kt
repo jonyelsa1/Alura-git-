@@ -52,6 +52,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _weather = MutableStateFlow<WeatherUi>(WeatherUi.NotSet)
     val weather: StateFlow<WeatherUi> = _weather.asStateFlow()
 
+    private val _weather2 = MutableStateFlow<WeatherUi>(WeatherUi.NotSet)
+    val weather2: StateFlow<WeatherUi> = _weather2.asStateFlow()
+    private var weather2Job: kotlinx.coroutines.Job? = null
+    private var lastWeather2At = 0L
+
     private val _battery = MutableStateFlow<BatteryState?>(null)
     val battery: StateFlow<BatteryState?> = _battery.asStateFlow()
 
@@ -138,6 +143,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             prefs.settings.map { it.weatherPlace }.distinctUntilChanged().drop(1).collect { refreshWeather(force = true) }
         }
+        viewModelScope.launch {
+            prefs.settings.map { it.secondPlace }.distinctUntilChanged().drop(1).collect { refreshSecondWeather(force = true) }
+        }
         onResume()
     }
 
@@ -145,6 +153,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _today.value = LocalDate.now()
         refreshAlarm()
         refreshWeather(force = false)
+        refreshSecondWeather(force = false)
         refreshDevice()
         refreshCalendar()
         refreshPhotos(force = false)
@@ -193,6 +202,30 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             if (previous == null) _weather.value = WeatherUi.Loading(place.name)
             _weather.value = try {
                 WeatherUi.Ready(WeatherClient.current(place)).also { lastWeatherAt = SystemClock.elapsedRealtime() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                previous ?: WeatherUi.Error(place.name)
+            }
+        }
+    }
+
+    /** El tiempo del segundo lugar, con la misma caducidad que el principal. */
+    fun refreshSecondWeather(force: Boolean) {
+        val place = prefs.settings.value.secondPlace
+        if (place == null) {
+            weather2Job?.cancel()
+            _weather2.value = WeatherUi.NotSet
+            return
+        }
+        val fresh = SystemClock.elapsedRealtime() - lastWeather2At < WEATHER_TTL_MS
+        if (!force && (fresh || weather2Job?.isActive == true) && _weather2.value !is WeatherUi.Error) return
+        weather2Job?.cancel()
+        weather2Job = viewModelScope.launch {
+            val previous = (_weather2.value as? WeatherUi.Ready)?.takeIf { it.data.place == place.name }
+            if (previous == null) _weather2.value = WeatherUi.Loading(place.name)
+            _weather2.value = try {
+                WeatherUi.Ready(WeatherClient.current(place)).also { lastWeather2At = SystemClock.elapsedRealtime() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

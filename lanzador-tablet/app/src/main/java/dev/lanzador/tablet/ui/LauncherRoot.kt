@@ -23,6 +23,7 @@ fun LauncherRoot(vm: LauncherViewModel) {
     val tasks by vm.prefs.tasks.collectAsStateWithLifecycle()
     val timer by vm.prefs.timer.collectAsStateWithLifecycle()
     val weather by vm.weather.collectAsStateWithLifecycle()
+    val weather2 by vm.weather2.collectAsStateWithLifecycle()
     val battery by vm.battery.collectAsStateWithLifecycle()
     val alarm by vm.nextAlarm.collectAsStateWithLifecycle()
     val calendar by vm.calendar.collectAsStateWithLifecycle()
@@ -63,6 +64,7 @@ fun LauncherRoot(vm: LauncherViewModel) {
         loadingApps = !loaded,
         mediaSupported = dev.lanzador.tablet.BuildConfig.NOTIFICACIONES,
         deviceInfo = deviceInfo,
+        weather2 = weather2,
     )
     LauncherScreen(state = state, actions = actions)
 }

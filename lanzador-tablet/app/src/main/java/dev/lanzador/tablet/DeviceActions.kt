@@ -57,6 +57,20 @@ class DeviceActions(
         prefs.move(kind, app.key, delta, prefs.list(kind).filter { it in installed })
     }
 
+    override fun replaceFavorite(slot: Int, app: AppEntry) {
+        val installed = repo.apps.value.mapTo(HashSet()) { it.key }
+        val visible = prefs.list(AppListKind.FAVORITES).filter { it in installed }.toMutableList()
+        val existing = visible.indexOf(app.key)
+        if (slot < visible.size) {
+            if (existing >= 0) visible[existing] = visible[slot]
+            visible[slot] = app.key
+        } else {
+            if (existing >= 0) visible.removeAt(existing)
+            visible += app.key
+        }
+        prefs.setList(AppListKind.FAVORITES, visible)
+    }
+
     override fun setHidden(app: AppEntry, hidden: Boolean) = prefs.setHidden(app.key, hidden)
 
     override fun openAppInfo(app: AppEntry) {
@@ -123,7 +137,10 @@ class DeviceActions(
 
     override suspend fun searchPlaces(query: String): List<WeatherPlace> = WeatherClient.searchPlaces(query)
 
-    override fun refreshWeather() = vm.refreshWeather(force = true)
+    override fun refreshWeather() {
+        vm.refreshWeather(force = true)
+        vm.refreshSecondWeather(force = true)
+    }
 
     override fun openWallpaperPicker() {
         start(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Elegir fondo de pantalla"))

@@ -46,7 +46,7 @@ class AppRepository(private val context: Context) {
     private val cache = HashMap<String, Icons>()
     private var reloadJob: Job? = null
 
-    private class Icons(val full: ImageBitmap, val glyph: ImageBitmap?, val foreground: ImageBitmap?, val tint: Int)
+    private class Icons(val full: ImageBitmap, val glyph: ImageBitmap?, val foreground: ImageBitmap?, val tint: Int, val silhouette: ImageBitmap?)
 
     private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
     val apps: StateFlow<List<AppEntry>> = _apps.asStateFlow()
@@ -113,6 +113,7 @@ class AppRepository(private val context: Context) {
                     icon = icons.full,
                     glyph = icons.glyph,
                     foreground = icons.foreground,
+                    silhouette = icons.silhouette,
                     tint = icons.tint,
                     category = info.applicationInfo.category,
                     isSystem = (info.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
@@ -137,11 +138,14 @@ class AppRepository(private val context: Context) {
             }
             plain.foreground?.let { foreground = renderLayer(it, px, whiten = false) }
         }
+        // Sin capa monocroma, se saca una silueta blanca de la capa delantera o del icono entero.
+        val silhouette = if (glyph != null) null else runCatching { Silhouette.from(foreground ?: full) }.getOrNull()
         return Icons(
             full = full.asImageBitmap(),
             glyph = glyph?.asImageBitmap(),
             foreground = foreground?.asImageBitmap(),
             tint = dominantColor(full),
+            silhouette = silhouette?.asImageBitmap(),
         )
     }
 

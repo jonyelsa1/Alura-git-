@@ -73,6 +73,7 @@ object WeatherClient {
             windKmh = current.optDouble("wind_speed_10m").takeIf { !it.isNaN() }?.roundToInt(),
             feelsLike = current.optDouble("apparent_temperature").takeIf { !it.isNaN() }?.roundToInt(),
             daily = days,
+            timezone = json.optString("timezone").takeIf { it.isNotBlank() && it != "GMT" },
         )
     }
 
