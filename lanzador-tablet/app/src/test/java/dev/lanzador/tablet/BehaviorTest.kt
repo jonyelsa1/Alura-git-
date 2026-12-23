@@ -60,6 +60,7 @@ private class Recorder : LauncherActions {
     var styleSet: LauncherStyle? = null
     val calendarOpened get() = calls.count { it == "openCalendar" }
     override fun openCalendar(event: CalendarEvent?) { calls += "openCalendar" }
+    override fun openCalendarAt(millis: Long) { calls += "openCalendarAt" }
     override fun setStyle(style: LauncherStyle) { calls += "setStyle"; styleSet = style }
     override fun request(permission: Permission) { calls += "request:$permission" }
     override fun openClock() { calls += "openClock" }
@@ -307,6 +308,81 @@ class BehaviorTest {
         assertEquals(tidal, dev.lanzador.tablet.data.MusicApps.pick(otras, null))
         assertEquals(otras[2], dev.lanzador.tablet.data.MusicApps.pick(otras, otras[2].key))
         assertEquals(null, dev.lanzador.tablet.data.MusicApps.pick(listOf(app(0, "Chrome")), null))
+    }
+
+    @Test
+    fun pliegue_calendario_tocarUnDiaEnseñaSusEventos() {
+        val rec = Recorder()
+        val zone = java.time.ZoneId.systemDefault()
+        val day28 = java.time.LocalDate.of(2026, 11, 28)
+        val begin = day28.atTime(21, 0).atZone(zone).toInstant().toEpochMilli()
+        val cena = CalendarEvent(9, "Cena familiar", begin, begin + 7_200_000L, false, 0xFF8AB4FF.toInt())
+        compose.setContent {
+            CompositionLocalProvider(LocalFixedTime provides LocalDateTime.of(2026, 11, 21, 10, 5), LocalPliegueTab provides PliegueTab.CALENDARIO) {
+                val st = state(LauncherStyle.PLIEGUE).copy(calendar = CalendarUi.Ready(listOf(event), null, mapOf(day28 to listOf(cena))))
+                LauncherScreen(st, rec, backdropOverride = Backdrop.None)
+            }
+        }
+        // Tocar el 28 enseña su evento sin abrir nada.
+        compose.onNode(clickLabel("Ver sábado 28 de noviembre")).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("SÁBADO 28 DE NOVIEMBRE").assertExists()
+        compose.onNodeWithText("Cena familiar").assertExists()
+        compose.onNodeWithText("21:00 – 23:00").assertExists()
+        assertEquals(emptyList<String>(), rec.calls)
+        // El evento abre Calendario.
+        compose.onNodeWithText("Cena familiar").performClick()
+        // Un día vacío lo dice y deja abrir ese día en Calendario.
+        compose.onNode(clickLabel("Ver jueves 26 de noviembre")).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Nada en el calendario ese día.").assertExists()
+        compose.onNodeWithText("Abrir en Calendario").performClick()
+        // La X vuelve a los próximos eventos.
+        compose.onNodeWithContentDescription("Volver a próximos eventos").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("PRÓXIMOS EVENTOS").assertExists()
+        assertEquals(listOf("openCalendar", "openCalendarAt"), rec.calls)
+    }
+
+    @Test
+    fun pliegue_calendario_flechasDeMesYSiguienteDiaConEventos() {
+        val rec = Recorder()
+        val zone = java.time.ZoneId.systemDefault()
+        fun ev(id: Long, title: String, day: java.time.LocalDate) = day.atTime(18, 0).atZone(zone).toInstant().toEpochMilli().let {
+            CalendarEvent(id, title, it, it + 3_600_000L, false, 0xFF8AB4FF.toInt())
+        }
+        val d28 = java.time.LocalDate.of(2026, 11, 28)
+        val d3 = java.time.LocalDate.of(2026, 12, 3)
+        compose.setContent {
+            CompositionLocalProvider(LocalFixedTime provides LocalDateTime.of(2026, 11, 21, 10, 5), LocalPliegueTab provides PliegueTab.CALENDARIO) {
+                val days = mapOf(d28 to listOf(ev(1, "Cena familiar", d28)), d3 to listOf(ev(2, "Dentista", d3)))
+                LauncherScreen(state(LauncherStyle.PLIEGUE).copy(calendar = CalendarUi.Ready(emptyList(), null, days)), rec, backdropOverride = Backdrop.None)
+            }
+        }
+        // «Próximos eventos» enseña lo siguiente aunque no sea hoy ni mañana.
+        compose.onNodeWithText("Cena familiar").assertExists()
+        compose.onNodeWithText("Dentista").assertExists()
+        // › salta al siguiente día con eventos; si es de otro mes, la cuadrícula cambia de mes.
+        compose.onNode(clickLabel("Siguiente día con eventos")).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("SÁBADO 28 DE NOVIEMBRE").assertExists()
+        compose.onNode(clickLabel("Siguiente día con eventos")).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("JUEVES 3 DE DICIEMBRE").assertExists()
+        compose.onNodeWithText("DICIEMBRE 2026").assertExists()
+        assertEquals(0, compose.onAllNodes(clickLabel("Siguiente día con eventos")).fetchSemanticsNodes().size)
+        compose.onNode(clickLabel("Día anterior con eventos")).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("NOVIEMBRE 2026").assertExists()
+        // Las flechas del mes llegan hasta el mes anterior.
+        compose.onNode(clickLabel("Mes anterior")).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("OCTUBRE 2026").assertExists()
+        assertEquals(0, compose.onAllNodes(clickLabel("Mes anterior")).fetchSemanticsNodes().size)
+        compose.onNode(clickLabel("Mes siguiente")).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("NOVIEMBRE 2026").assertExists()
+        assertEquals("Moverse por el calendario no abre nada", emptyList<String>(), rec.calls)
     }
 
     @Test

@@ -43,10 +43,16 @@ object CalendarSource {
         val tomorrowStart = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         val rangeEnd = today.plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
         val now = System.currentTimeMillis()
+        // Del lunes de la cuadrícula del mes anterior al final de la del último mes que se puede ver.
+        fun gridStart(month: LocalDate): LocalDate = month.withDayOfMonth(1).let { it.minusDays((it.dayOfWeek.value - 1).toLong()) }
+        val firstDay = gridStart(today.minusMonths(CALENDAR_MONTHS_BACK.toLong()))
+        val endDay = gridStart(today.plusMonths(CALENDAR_MONTHS_AHEAD.toLong())).plusDays(42)
+        val gridFrom = firstDay.atStartOfDay(zone).toInstant().toEpochMilli()
+        val gridTo = endDay.atStartOfDay(zone).toInstant().toEpochMilli()
 
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
-            ContentUris.appendId(it, todayStart - 86_400_000L)
-            ContentUris.appendId(it, rangeEnd + 86_400_000L)
+            ContentUris.appendId(it, minOf(todayStart, gridFrom) - 86_400_000L)
+            ContentUris.appendId(it, maxOf(rangeEnd, gridTo) + 86_400_000L)
         }.build()
         val projection = arrayOf(
             CalendarContract.Instances.EVENT_ID,
@@ -88,7 +94,19 @@ object CalendarSource {
         val tomorrow = unique.filter { it.begin >= tomorrowStart && it.begin < rangeEnd }
             .sortedWith(compareBy<CalendarEvent>({ it.allDay }, { it.begin }))
             .firstOrNull()
-        CalendarUi.Ready(todayEvents, tomorrow)
+        val order = compareBy<CalendarEvent>({ !it.allDay }, { it.begin })
+        val days = HashMap<LocalDate, MutableList<CalendarEvent>>()
+        for (e in unique) {
+            // Un evento de varios días sale en cada uno de ellos (el final es exclusivo).
+            val first = Instant.ofEpochMilli(e.begin).atZone(zone).toLocalDate()
+            val last = Instant.ofEpochMilli(maxOf(e.begin, e.end - 1)).atZone(zone).toLocalDate()
+            var d = maxOf(first, firstDay)
+            while (d <= last && d < endDay) {
+                days.getOrPut(d) { ArrayList() } += e
+                d = d.plusDays(1)
+            }
+        }
+        CalendarUi.Ready(todayEvents, tomorrow, days.mapValues { (_, list) -> list.sortedWith(order) })
     }
 }
 

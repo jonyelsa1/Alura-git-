@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import dev.lanzador.tablet.ui.SystemPage
 import dev.lanzador.tablet.ui.common.formatAlarm
+import dev.lanzador.tablet.ui.common.formatTimeOf
 import dev.lanzador.tablet.ui.theme.LocalPliegueAccent
 import dev.lanzador.tablet.ui.theme.PliegueColors
 import androidx.activity.compose.BackHandler
@@ -173,6 +174,11 @@ import dev.lanzador.tablet.ui.theme.Audiowide
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import dev.lanzador.tablet.data.CALENDAR_MONTHS_AHEAD
+import dev.lanzador.tablet.data.CALENDAR_MONTHS_BACK
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ChevronLeft
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as JavaTextStyle
 import java.util.Locale
@@ -206,6 +212,9 @@ private val LocalPickSlot = staticCompositionLocalOf<(Int?) -> Unit> { {} }
 
 /** Panel «Ajustes del tema» abierto al empezar (solo lo usan las capturas de prueba). */
 val LocalThemePanelOpen = staticCompositionLocalOf { false }
+
+/** Día marcado al abrir la pestaña Calendario (solo lo usan las capturas de prueba). */
+val LocalCalendarDay = staticCompositionLocalOf<LocalDate?> { null }
 
 /** Abre el selector de la app de música (pestaña Música). */
 private val LocalPickMusic = staticCompositionLocalOf<() -> Unit> { {} }
@@ -991,29 +1000,90 @@ private fun BlackButton(text: String, onClick: () -> Unit) {
 @Composable
 private fun Calendario(state: HomeState, actions: LauncherActions, landscape: Boolean) {
     val today = rememberNow().toLocalDate()
+    val startDay = LocalCalendarDay.current
+    // Día tocado en el mes; nulo = próximos eventos. Se guarda como número de día para sobrevivir a giros.
+    var selectedEpoch by rememberSaveable { mutableStateOf(startDay?.toEpochDay()) }
+    val selected = selectedEpoch?.let(LocalDate::ofEpochDay)
+    // Mes que enseña la cuadrícula (año × 12 + mes), entre el anterior y once por delante.
+    val thisMonth = YearMonth.from(today)
+    var shownIndex by rememberSaveable { mutableStateOf(monthIndex(YearMonth.from(startDay ?: today))) }
+    val shown = monthOf(shownIndex)
+    val minMonth = thisMonth.minusMonths(CALENDAR_MONTHS_BACK.toLong())
+    val maxMonth = thisMonth.plusMonths(CALENDAR_MONTHS_AHEAD.toLong())
+    val days = (state.calendar as? CalendarUi.Ready)?.days.orEmpty()
+    val goTo = { day: LocalDate ->
+        selectedEpoch = day.toEpochDay()
+        shownIndex = monthIndex(YearMonth.from(day))
+    }
+    val select = { day: LocalDate -> if (day == selected) selectedEpoch = null else goTo(day) }
+    // Botones ‹ › de los eventos: el día con algo anterior o siguiente (como en el móvil).
+    val eventDays = remember(days) { days.keys.sorted() }
+    val prev = eventDays.lastOrNull { it < (selected ?: today) }
+    val next = eventDays.firstOrNull { if (selected == null) it >= today else it > selected }
+    val steps = @Composable {
+        ArrowButton(Icons.Rounded.ChevronLeft, "Día anterior con eventos", prev != null) { prev?.let(goTo) }
+        ArrowButton(Icons.Rounded.ChevronRight, "Siguiente día con eventos", next != null) { next?.let(goTo) }
+    }
+    val events = @Composable { mod: Modifier ->
+        if (selected != null && state.calendar is CalendarUi.Ready) {
+            DayEvents(selected, days[selected].orEmpty(), today, actions, mod, steps, onBack = { selectedEpoch = null })
+        } else {
+            NextEvents(state, actions, today, mod, max = 3, steps = steps)
+        }
+    }
+    val grid = @Composable { mod: Modifier, rowHeight: Dp ->
+        MonthGrid(
+            today, shown, selected, days, actions, select, mod, rowHeight,
+            onPrevMonth = if (shown > minMonth) ({ shownIndex -= 1 }) else null,
+            onNextMonth = if (shown < maxMonth) ({ shownIndex += 1 }) else null,
+        )
+    }
     if (landscape) {
         Row(Modifier.fillMaxSize()) {
-            MonthGrid(today, actions, Modifier.width(470.dp), rowHeight = 35.dp)
+            grid(Modifier.width(470.dp), 35.dp)
             Spacer(Modifier.width(56.dp))
-            NextEvents(state, actions, today, Modifier.weight(1f), max = 3)
+            events(Modifier.weight(1f))
         }
     } else {
         Column(Modifier.fillMaxSize()) {
-            MonthGrid(today, actions, Modifier.fillMaxWidth(), rowHeight = 44.dp)
+            grid(Modifier.fillMaxWidth(), 44.dp)
             Spacer(Modifier.height(24.dp))
-            NextEvents(state, actions, today, Modifier.fillMaxWidth(), max = 3)
+            events(Modifier.fillMaxWidth())
         }
     }
 }
 
+private fun monthIndex(m: YearMonth) = m.year * 12 + m.monthValue - 1
+private fun monthOf(index: Int): YearMonth = YearMonth.of(index / 12, index % 12 + 1)
+
 @Composable
-private fun MonthGrid(today: LocalDate, actions: LauncherActions, modifier: Modifier, rowHeight: Dp) {
-    val first = today.withDayOfMonth(1)
+private fun ArrowButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).then(if (enabled) Modifier.widgetClick(onClickLabel = label, onClick = onClick) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, Modifier.size(32.dp), tint = Ink.copy(alpha = if (enabled) 1f else 0.25f)) }
+}
+
+@Composable
+private fun MonthGrid(
+    today: LocalDate, shown: YearMonth, selected: LocalDate?, month: Map<LocalDate, List<CalendarEvent>>,
+    actions: LauncherActions, onSelect: (LocalDate) -> Unit, modifier: Modifier, rowHeight: Dp,
+    onPrevMonth: (() -> Unit)?, onNextMonth: (() -> Unit)?,
+) {
+    val first = shown.atDay(1)
     val offset = first.dayOfWeek.value - 1
     val start = first.minusDays(offset.toLong())
-    val weeks = (offset + today.lengthOfMonth() + 6) / 7
-    Column(modifier.widgetClick(onClickLabel = "Abrir el calendario") { actions.openCalendar(null) }) {
-        Text((first.month.getDisplayName(JavaTextStyle.FULL_STANDALONE, locale) + " " + today.year).uppercase(locale), style = m(21.sp, 800))
+    val weeks = (offset + shown.lengthOfMonth() + 6) / 7
+    val dayName = remember(locale) { DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", locale) }
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                (first.month.getDisplayName(JavaTextStyle.FULL_STANDALONE, locale) + " " + shown.year).uppercase(locale), style = m(21.sp, 800),
+                modifier = Modifier.weight(1f).widgetClick(onClickLabel = "Abrir el calendario") { actions.openCalendarAt(first.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()) },
+            )
+            ArrowButton(Icons.Rounded.ChevronLeft, "Mes anterior", onPrevMonth != null) { onPrevMonth?.invoke() }
+            ArrowButton(Icons.Rounded.ChevronRight, "Mes siguiente", onNextMonth != null) { onNextMonth?.invoke() }
+        }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Black).padding(vertical = 6.dp)) {
             listOf("LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM").forEach {
@@ -1022,23 +1092,35 @@ private fun MonthGrid(today: LocalDate, actions: LauncherActions, modifier: Modi
         }
         Box(contentAlignment = Alignment.Center) {
             // El año en grande, de marca de agua, como en el tema original.
-            Text("${today.year}", style = m(rowHeight.value.sp * 3.4f, 800, Ink.copy(alpha = 0.09f)), maxLines = 1)
+            Text("${shown.year}", style = m(rowHeight.value.sp * 3.4f, 800, Ink.copy(alpha = 0.09f)), maxLines = 1)
             Column {
                 for (w in 0 until weeks) {
                     Row(Modifier.fillMaxWidth().height(rowHeight), verticalAlignment = Alignment.CenterVertically) {
                         for (d in 0 until 7) {
                             val day = start.plusDays((w * 7 + d).toLong())
-                            val inMonth = day.month == today.month
+                            val inMonth = YearMonth.from(day) == shown
                             val isToday = day == today
+                            val isSelected = day == selected
+                            val hasEvents = month[day].orEmpty().isNotEmpty()
+                            val shape = RoundedCornerShape(8.dp)
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                 Box(
-                                    Modifier.size(rowHeight - 4.dp).clip(RoundedCornerShape(8.dp)).background(if (isToday) Black else Color.Transparent),
+                                    Modifier.size(rowHeight - 4.dp).clip(shape).background(if (isToday) Black else Color.Transparent)
+                                        .then(if (isSelected && !isToday) Modifier.border(2.5.dp, Ink, shape) else if (isSelected) Modifier.border(2.5.dp, Color.White, shape) else Modifier)
+                                        .widgetClick(onClickLabel = "Ver " + day.format(dayName)) { onSelect(day) },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         "${day.dayOfMonth}",
-                                        style = m(16.sp, if (isToday) 800 else 600, when { isToday -> Color.White; inMonth -> Ink; else -> Ink.copy(alpha = 0.35f) }),
+                                        style = m(16.sp, if (isToday || isSelected) 800 else 600, when { isToday -> Color.White; inMonth -> Ink; else -> Ink.copy(alpha = 0.35f) }),
                                     )
+                                    // Punto bajo el número si ese día hay algo.
+                                    if (hasEvents) {
+                                        Box(
+                                            Modifier.align(Alignment.BottomCenter).padding(bottom = rowHeight * 0.08f).size(5.dp).clip(CircleShape)
+                                                .background(if (isToday) Orange else Ink.copy(alpha = if (inMonth) 0.85f else 0.35f)),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1050,29 +1132,77 @@ private fun MonthGrid(today: LocalDate, actions: LauncherActions, modifier: Modi
 }
 
 @Composable
-private fun NextEvents(state: HomeState, actions: LauncherActions, today: LocalDate, modifier: Modifier, max: Int) {
+private fun NextEvents(state: HomeState, actions: LauncherActions, today: LocalDate, modifier: Modifier, max: Int, steps: @Composable () -> Unit = {}) {
     val is24 = is24Hour()
+    val nowMillis = rememberNow().atZone(zone).toInstant().toEpochMilli()
     Column(modifier) {
-        SectionTitle("Próximos eventos")
+        SectionTitle("Próximos eventos", trailing = { Row { steps() } })
         Spacer(Modifier.height(12.dp))
         when (state.calendar) {
             CalendarUi.NoPermission -> {
-                Text("Tus eventos de hoy y de mañana aparecerán aquí.", style = m(18.sp, 600))
+                Text("Tus próximos eventos aparecerán aquí.", style = m(18.sp, 600))
                 Spacer(Modifier.height(14.dp))
                 BlackButton("Permitir calendario") { actions.request(Permission.CALENDAR) }
             }
             is CalendarUi.Ready -> {
-                val events = (state.todayEvents + listOfNotNull(state.tomorrowEvent)).take(max)
-                if (events.isEmpty()) Text("Nada en el calendario hoy ni mañana.", style = m(18.sp, 600))
+                val cal = state.calendar
+                val events = if (cal.days.isEmpty()) {
+                    (state.todayEvents + listOfNotNull(state.tomorrowEvent)).take(max)
+                } else {
+                    // Los siguientes del calendario, aunque falten semanas (como en el móvil).
+                    remember(cal.days, nowMillis / 60_000L) {
+                        cal.days.values.flatten().distinctBy { it.id to it.begin }.filter { it.end > nowMillis }.sortedBy { it.begin }.take(max)
+                    }
+                }
+                if (events.isEmpty()) Text(if (cal.days.isEmpty()) "Nada en el calendario hoy ni mañana." else "No hay eventos próximos.", style = m(18.sp, 600))
                 events.forEach { e -> EventCard(e, dayLabel(e, today) + " · " + eventTime(e, is24)) { actions.openCalendar(e) } }
             }
         }
     }
 }
 
+/** Lo que hay en el día tocado. */
 @Composable
-private fun EventCard(e: CalendarEvent, sub: String, onClick: () -> Unit) {
-    val day = dayOf(e)
+private fun DayEvents(day: LocalDate, events: List<CalendarEvent>, today: LocalDate, actions: LauncherActions, modifier: Modifier, steps: @Composable () -> Unit, onBack: () -> Unit) {
+    val is24 = is24Hour()
+    val title = when (day) {
+        today -> "Hoy"
+        today.plusDays(1) -> "Mañana"
+        today.minusDays(1) -> "Ayer"
+        else -> day.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", locale))
+    }
+    val openDay = { actions.openCalendarAt(day.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()) }
+    Column(modifier) {
+        SectionTitle(title, trailing = {
+            steps()
+            Box(Modifier.size(44.dp).clip(CircleShape).widgetClick(onClickLabel = "Volver a próximos eventos", onClick = onBack), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Close, "Volver a próximos eventos", Modifier.size(26.dp), tint = Ink)
+            }
+        })
+        Spacer(Modifier.height(12.dp))
+        if (events.isEmpty()) {
+            Text("Nada en el calendario ese día.", style = m(18.sp, 600))
+            Spacer(Modifier.height(14.dp))
+            BlackButton("Abrir en Calendario", openDay)
+        } else {
+            // Caben tres tarjetas; si hay más, dos y una línea para ver el resto en Calendario.
+            val shown = if (events.size > 3) events.take(2) else events
+            shown.forEach { e -> EventCard(e, timeRange(e, is24), day) { actions.openCalendar(e) } }
+            if (events.size > 3) {
+                Text(
+                    "y ${events.size - 2} más · Abrir en Calendario", style = m(17.sp, 700),
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).widgetClick(onClick = openDay).padding(vertical = 8.dp, horizontal = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun timeRange(e: CalendarEvent, is24: Boolean): String =
+    if (e.allDay) "Todo el día" else formatTimeOf(e.begin, is24) + " – " + formatTimeOf(e.end, is24)
+
+@Composable
+private fun EventCard(e: CalendarEvent, sub: String, day: LocalDate = dayOf(e), onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(bottom = 10.dp).height(70.dp).clip(RoundedCornerShape(16.dp)).background(Card).widgetClick(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,

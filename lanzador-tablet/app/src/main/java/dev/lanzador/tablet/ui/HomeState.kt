@@ -171,6 +171,8 @@ interface LauncherActions {
     fun request(permission: Permission) {}
     fun openClock() {}
     fun openCalendar(event: CalendarEvent?) {}
+    /** Abre la app de calendario en ese momento (vista del día). */
+    fun openCalendarAt(millis: Long) {}
     fun openPhoto(photos: PhotoUi) {}
     fun openMediaApp(media: MediaInfo) {}
     fun openMusicApp() {}

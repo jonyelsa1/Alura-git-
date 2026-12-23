@@ -188,15 +188,21 @@ class DeviceActions(
     }
 
     override fun openCalendar(event: CalendarEvent?) {
-        val pkg = calendarPackage()
-        val view = if (event != null) {
+        if (event == null) return openCalendarAt(System.currentTimeMillis())
+        showInCalendar(
             Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.id))
                 .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.begin)
-                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end)
-        } else {
-            val uri = CalendarContract.CONTENT_URI.buildUpon().appendPath("time").also { ContentUris.appendId(it, System.currentTimeMillis()) }.build()
-            Intent(Intent.ACTION_VIEW, uri)
-        }
+                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end),
+        )
+    }
+
+    override fun openCalendarAt(millis: Long) {
+        val uri = CalendarContract.CONTENT_URI.buildUpon().appendPath("time").also { ContentUris.appendId(it, millis) }.build()
+        showInCalendar(Intent(Intent.ACTION_VIEW, uri))
+    }
+
+    private fun showInCalendar(view: Intent) {
+        val pkg = calendarPackage()
         // Otras apps (JW Library, Outlook…) también dicen abrir eventos; se fija la de calendario.
         if (pkg != null) view.setPackage(pkg)
         if (pkg != null && view.resolveActivity(activity.packageManager) == null) view.setPackage(null)

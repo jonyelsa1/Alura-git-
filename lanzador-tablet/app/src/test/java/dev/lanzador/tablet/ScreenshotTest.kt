@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.IntSize
 import dev.lanzador.tablet.ui.styles.LocalPliegueTab
 import dev.lanzador.tablet.ui.styles.LocalPickingSlot
 import dev.lanzador.tablet.ui.styles.LocalThemePanelOpen
+import dev.lanzador.tablet.ui.styles.LocalCalendarDay
 import dev.lanzador.tablet.ui.theme.PliegueColors
 import androidx.compose.ui.graphics.toArgb
 import dev.lanzador.tablet.data.Silhouette
@@ -99,6 +100,11 @@ class ScreenshotTest {
     @Test fun pliegueMusica() = shot("pliegue-musica", LauncherStyle.PLIEGUE, tab = PliegueTab.MUSICA)
     @Test fun pliegueTiempo() = shot("pliegue-tiempo", LauncherStyle.PLIEGUE, tab = PliegueTab.TIEMPO)
     @Test fun pliegueElegirApp() = shot("pliegue-elegir-app", LauncherStyle.PLIEGUE, picking = 1)
+    @Test fun pliegueCalendarioDia() = shot("pliegue-calendario-dia", LauncherStyle.PLIEGUE, tab = PliegueTab.CALENDARIO, day = time.toLocalDate().plusDays(4))
+
+    @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
+    fun pliegueCalendarioDiaVertical() = shot("pliegue-calendario-dia-vertical", LauncherStyle.PLIEGUE, w = 1200, h = 1920, tab = PliegueTab.CALENDARIO, day = time.toLocalDate().plusDays(7))
+
     @Test fun pliegueTema() = shot("pliegue-tema", LauncherStyle.PLIEGUE, theme = true)
     @Test fun pliegueAzul() = shot("pliegue-azul", LauncherStyle.PLIEGUE, color = PliegueColors[6].second.toArgb())
 
@@ -125,16 +131,30 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
     fun expresivoVertical() = shot("expresivo-vertical", LauncherStyle.EXPRESIVO, w = 1200, h = 1920)
 
-    private fun shot(name: String, style: LauncherStyle, overlay: Overlay = Overlay.NONE, w: Int = 1920, h: Int = 1200, tab: PliegueTab = PliegueTab.INICIO, picking: Int? = null, theme: Boolean = false, color: Int? = null) {
+    private fun shot(name: String, style: LauncherStyle, overlay: Overlay = Overlay.NONE, w: Int = 1920, h: Int = 1200, tab: PliegueTab = PliegueTab.INICIO, picking: Int? = null, theme: Boolean = false, color: Int? = null, day: java.time.LocalDate? = null) {
         val base = sampleState(style)
         val state = if (color == null) base else base.copy(settings = base.settings.copy(pliegueColor = color))
         val backdrop = makeBackdrop(style, WallpaperMode.STYLE, null, IntSize(w, h), 1.5f)
         compose.setContent {
-            CompositionLocalProvider(LocalFixedTime provides time, LocalPliegueTab provides tab, LocalPickingSlot provides picking, LocalThemePanelOpen provides theme) {
+            CompositionLocalProvider(LocalFixedTime provides time, LocalPliegueTab provides tab, LocalPickingSlot provides picking, LocalThemePanelOpen provides theme, LocalCalendarDay provides day) {
                 LauncherScreen(state, PreviewActions, initialOverlay = overlay, backdropOverride = backdrop)
             }
         }
         compose.onRoot().captureRoboImage(File(out, "$name.png").path)
+    }
+
+    /** Eventos de muestra repartidos por el mes, para los puntos y la vista de un día. */
+    private fun monthSample(): Map<java.time.LocalDate, List<CalendarEvent>> {
+        val e = { id: Long, title: String, day: Long, h: Int, m: Int, mins: Int ->
+            CalendarEvent(id, title, at(h, m, day), at(h, m, day) + mins * 60_000L, false, 0xFF8AB4FF.toInt())
+        }
+        val list = listOf(
+            e(1, "Llamar al taller", 0, 12, 30, 30), e(2, "Compra semanal", 0, 17, 0, 60), e(3, "Reunión", 0, 19, 30, 90),
+            e(4, "Desayuno con Marta", 1, 10, 0, 60), e(5, "Dentista", 4, 9, 30, 45),
+            e(6, "Recoger paquete", 7, 11, 0, 15), e(7, "Comida con Luis", 7, 14, 0, 90), e(8, "Cine", 7, 18, 30, 120), e(9, "Cena familiar", 7, 21, 0, 120),
+            e(10, "Revisión del coche", 11, 8, 30, 60), e(11, "Clase de inglés", -3, 18, 0, 60), e(12, "Peluquería", -9, 10, 0, 45),
+        )
+        return list.groupBy { java.time.Instant.ofEpochMilli(it.begin).atZone(zone).toLocalDate() }
     }
 
     private fun sampleState(style: LauncherStyle): HomeState {
@@ -171,6 +191,7 @@ class ScreenshotTest {
                     CalendarEvent(3, "Reunión", at(19, 30), at(21, 0), false, 0xFF8AB4FF.toInt()),
                 ),
                 CalendarEvent(4, "Desayuno con Marta", at(10, 0, 1), at(11, 0, 1), false, 0xFFFF8A80.toInt()),
+                monthSample(),
             ),
             media = MediaInfo(pkg("Música"), "Clair de lune", "Claude Debussy", albumArt().asImageBitmap(), true, 302_000, 134_000, SystemClock.elapsedRealtime(), 0f),
             notifications = mapOf(pkg("WhatsApp") to NotifSummary(pkg("WhatsApp"), 2, "Marta", "¿Quedamos mañana a las 10?"), pkg("Gmail") to NotifSummary(pkg("Gmail"), 3, "Banco", "Tu extracto de noviembre")),

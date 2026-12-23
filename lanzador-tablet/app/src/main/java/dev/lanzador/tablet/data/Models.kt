@@ -100,6 +100,10 @@ data class LauncherSettings(
         if (dailyRotation) LauncherStyle.entries[today.dayOfYear % LauncherStyle.entries.size] else style
 }
 
+/** Meses del calendario que se leen hacia atrás y hacia delante del actual. */
+const val CALENDAR_MONTHS_BACK = 1
+const val CALENDAR_MONTHS_AHEAD = 11
+
 /** Naranja original del estilo Pliegue. */
 const val PLIEGUE_ORANGE = 0xFFEA962F.toInt()
 
@@ -172,7 +176,15 @@ data class CalendarEvent(
 
 sealed interface CalendarUi {
     data object NoPermission : CalendarUi
-    data class Ready(val today: List<CalendarEvent>, val tomorrow: CalendarEvent?) : CalendarUi
+    /**
+     * [days]: los eventos de cada día con algo, desde el mes anterior hasta
+     * [CALENDAR_MONTHS_AHEAD] meses por delante (con los días vecinos de cada cuadrícula).
+     */
+    data class Ready(
+        val today: List<CalendarEvent>,
+        val tomorrow: CalendarEvent?,
+        val days: Map<LocalDate, List<CalendarEvent>> = emptyMap(),
+    ) : CalendarUi
 }
 
 @Immutable
