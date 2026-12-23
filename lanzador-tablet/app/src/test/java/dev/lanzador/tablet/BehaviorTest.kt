@@ -21,6 +21,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import dev.lanzador.tablet.ui.SystemPage
+import dev.lanzador.tablet.ui.styles.LocalPliegueTab
+import dev.lanzador.tablet.ui.styles.PliegueTab
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -266,6 +268,45 @@ class BehaviorTest {
         val alarms = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.app.AlarmManager::class.java))
         assertEquals(end, alarms.peekNextScheduledAlarm()?.triggerAtMs)
         assertEquals(true, prefs.timer.value.running)
+    }
+
+    @Test
+    fun pliegue_musica_eligeLaAppYLaAbre() {
+        val rec = Recorder()
+        val apps = listOf("Chrome", "Tidal", "Teléfono").mapIndexed { i, label -> app(i, label) }
+        var musicKey by mutableStateOf<String?>(null)
+        compose.setContent {
+            CompositionLocalProvider(LocalFixedTime provides LocalDateTime.of(2026, 11, 21, 10, 5), LocalPliegueTab provides PliegueTab.MUSICA) {
+                val base = state(LauncherStyle.PLIEGUE)
+                val st = base.copy(apps = apps, mediaSupported = false, settings = base.settings.copy(musicApp = musicKey))
+                LauncherScreen(st, rec, backdropOverride = Backdrop.None)
+            }
+        }
+        // Sin app de música reconocida, el botón deja elegirla y no sale el aviso de «no tiene esa pantalla».
+        compose.onNodeWithText("Elegir app de música").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("DE MÚSICA").assertExists()
+        compose.onNodeWithText("Tidal").performClick()
+        compose.waitForIdle()
+        assertEquals(apps[1].key, rec.settings.musicApp)
+        assertEquals(listOf("updateSettings", "launch"), rec.calls)
+        // Ya elegida: el botón la nombra y el disco la abre.
+        musicKey = rec.settings.musicApp
+        rec.calls.clear()
+        compose.waitForIdle()
+        compose.onNodeWithText("Abrir Tidal").performClick()
+        compose.onAllNodes(clickLabel("Abrir la app de música")).onFirst().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("launch", "launch"), rec.calls)
+    }
+
+    @Test
+    fun musica_seReconoceTidalAunqueNoSeaLaPredeterminada() {
+        val tidal = app(1, "TIDAL").copy(packageName = "com.aspiro.tidal", key = "com.aspiro.tidal/.Main#0")
+        val otras = listOf(app(0, "Chrome"), tidal, app(2, "Notas"))
+        assertEquals(tidal, dev.lanzador.tablet.data.MusicApps.pick(otras, null))
+        assertEquals(otras[2], dev.lanzador.tablet.data.MusicApps.pick(otras, otras[2].key))
+        assertEquals(null, dev.lanzador.tablet.data.MusicApps.pick(listOf(app(0, "Chrome")), null))
     }
 
     @Test

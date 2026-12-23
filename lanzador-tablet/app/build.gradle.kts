@@ -14,8 +14,8 @@ android {
         applicationId = "dev.lanzador.tablet"
         minSdk = 29
         targetSdk = 35
-        versionCode = 10
-        versionName = "2.8"
+        versionCode = 11
+        versionName = "2.8.1"
     }
 
     // Clave de depuración del proyecto (no es secreta). Se versiona para que

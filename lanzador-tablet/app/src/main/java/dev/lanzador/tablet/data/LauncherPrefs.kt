@@ -104,6 +104,7 @@ class LauncherPrefs private constructor(context: Context) {
             putString("user_photo", next.userPhoto)
             putInt("pliegue_color", next.pliegueColor)
             putBoolean("pliegue_gestures", next.pliegueGestures)
+            putString("music_app", next.musicApp)
             putBoolean("first_run_done", next.firstRunDone)
         }
     }
@@ -195,6 +196,7 @@ class LauncherPrefs private constructor(context: Context) {
         userPhoto = sp.getString("user_photo", null),
         pliegueColor = sp.getInt("pliegue_color", PLIEGUE_ORANGE),
         pliegueGestures = sp.getBoolean("pliegue_gestures", true),
+        musicApp = sp.getString("music_app", null),
         firstRunDone = sp.getBoolean("first_run_done", false),
     )
 

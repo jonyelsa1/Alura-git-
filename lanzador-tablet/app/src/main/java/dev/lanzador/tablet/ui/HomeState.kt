@@ -50,6 +50,8 @@ data class HomeState(
     val homePresses: Int = 0,
     val loadingApps: Boolean = false,
 ) {
+    /** App de música a la que lleva el disco (elegida o encontrada sola). */
+    val musicApp: AppEntry? get() = dev.lanzador.tablet.data.MusicApps.pick(apps, settings.musicApp)
     val todayEvents: List<CalendarEvent> get() = (calendar as? CalendarUi.Ready)?.today.orEmpty()
     val tomorrowEvent: CalendarEvent? get() = (calendar as? CalendarUi.Ready)?.tomorrow
     val nextEvent: CalendarEvent?

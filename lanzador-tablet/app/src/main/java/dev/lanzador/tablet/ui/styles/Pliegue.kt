@@ -207,6 +207,9 @@ private val LocalPickSlot = staticCompositionLocalOf<(Int?) -> Unit> { {} }
 /** Panel «Ajustes del tema» abierto al empezar (solo lo usan las capturas de prueba). */
 val LocalThemePanelOpen = staticCompositionLocalOf { false }
 
+/** Abre el selector de la app de música (pestaña Música). */
+private val LocalPickMusic = staticCompositionLocalOf<() -> Unit> { {} }
+
 /** Abre el panel «Ajustes del tema» (la rueda de Inicio). */
 private val LocalOpenTheme = staticCompositionLocalOf<() -> Unit> { {} }
 
@@ -225,11 +228,17 @@ fun PliegueHome(state: HomeState, actions: LauncherActions, nav: HomeNav, landsc
     var picking by rememberSaveable { mutableStateOf(startPicking) }
     val startTheme = LocalThemePanelOpen.current
     var theme by rememberSaveable { mutableStateOf(startTheme) }
-    LaunchedEffect(state.homePresses) { if (state.homePresses > 0) { tab = PliegueTab.INICIO; picking = null; theme = false } }
-    val swipe = Modifier.tabSwipe(state.settings.pliegueGestures && picking == null && !theme) { step ->
+    var pickingMusic by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.homePresses) { if (state.homePresses > 0) { tab = PliegueTab.INICIO; picking = null; theme = false; pickingMusic = false } }
+    val chooseMusic = { app: AppEntry ->
+        pickingMusic = false
+        actions.updateSettings { it.copy(musicApp = app.key) }
+        actions.launch(app)
+    }
+    val swipe = Modifier.tabSwipe(state.settings.pliegueGestures && picking == null && !theme && !pickingMusic) { step ->
         tab = PliegueTab.entries[(tab.ordinal + step).coerceIn(0, PliegueTab.entries.size - 1)]
     }
-    CompositionLocalProvider(LocalContentColor provides Ink, LocalPickSlot provides { picking = it }, LocalOpenTheme provides { theme = true }) {
+    CompositionLocalProvider(LocalContentColor provides Ink, LocalPickSlot provides { picking = it }, LocalOpenTheme provides { theme = true }, LocalPickMusic provides { pickingMusic = true }) {
         if (landscape) {
             DesignCanvas(1280.dp, 744.dp) {
                 Column(Modifier.fillMaxSize().then(swipe)) {
@@ -241,6 +250,7 @@ fun PliegueHome(state: HomeState, actions: LauncherActions, nav: HomeNav, landsc
                 }
                 ThemePanel(theme, state, actions, nav, landscape = true) { theme = false }
                 picking?.let { slot -> TilePicker(state, slot, landscape = true, onPick = { actions.replaceFavorite(slot, it); picking = null }, onClose = { picking = null }) }
+                if (pickingMusic) MusicPicker(state, landscape = true, onPick = chooseMusic, onClose = { pickingMusic = false })
             }
         } else {
             DesignCanvas(800.dp, 1224.dp) {
@@ -254,6 +264,7 @@ fun PliegueHome(state: HomeState, actions: LauncherActions, nav: HomeNav, landsc
                 }
                 ThemePanel(theme, state, actions, nav, landscape = false) { theme = false }
                 picking?.let { slot -> TilePicker(state, slot, landscape = false, onPick = { actions.replaceFavorite(slot, it); picking = null }, onClose = { picking = null }) }
+                if (pickingMusic) MusicPicker(state, landscape = false, onPick = chooseMusic, onClose = { pickingMusic = false })
             }
         }
     }
@@ -545,7 +556,14 @@ private fun MusicSummary(state: HomeState, actions: LauncherActions) {
             }
             state.mediaSupported && !state.notificationAccess -> Text("Activa el acceso a notificaciones para ver qué suena.", style = m(17.sp, 500, Gray))
             state.mediaSupported -> Text("Pon música en cualquier app y saldrá aquí.", style = m(17.sp, 500, Gray))
-            else -> Text("Toca el disco para abrir tu app de música.", style = m(17.sp, 500, Gray), modifier = Modifier.widgetClick(onClick = actions::openMusicApp))
+            else -> {
+                val music = state.musicApp
+                val pickMusic = LocalPickMusic.current
+                Text(
+                    "Toca el disco para abrir " + (music?.label ?: "tu app de música") + ".", style = m(17.sp, 500, Gray),
+                    modifier = Modifier.widgetClick { if (music != null) actions.launch(music) else pickMusic() },
+                )
+            }
         }
     }
 }
@@ -865,11 +883,32 @@ private const val TILES = 12
 /** Elegir la app de un cuadro: buscador y todas las apps en silueta blanca. */
 @Composable
 private fun TilePicker(state: HomeState, slot: Int, landscape: Boolean, onPick: (AppEntry) -> Unit, onClose: () -> Unit) {
+    val current = state.favorites.getOrNull(slot)
+    AppPicker(
+        state, "ELIGE", "UNA APP", "Cuadro ${slot + 1}" + (current?.let { " · ahora: ${it.label}" } ?: " · vacío"),
+        current, landscape, onPick, onClose,
+    )
+}
+
+/** Elegir la app que abre el disco de la pestaña Música. */
+@Composable
+private fun MusicPicker(state: HomeState, landscape: Boolean, onPick: (AppEntry) -> Unit, onClose: () -> Unit) {
+    val current = state.musicApp
+    AppPicker(
+        state, "TU APP", "DE MÚSICA", "Se abre al tocar el disco" + (current?.let { " · ahora: ${it.label}" } ?: ""),
+        current, landscape, onPick, onClose,
+    )
+}
+
+@Composable
+private fun AppPicker(
+    state: HomeState, line1: String, line2: String, subtitle: String, current: AppEntry?,
+    landscape: Boolean, onPick: (AppEntry) -> Unit, onClose: () -> Unit,
+) {
     BackHandler(onBack = onClose)
     var query by rememberSaveable { mutableStateOf("") }
     // Sin texto, todas las apps en orden alfabético (filterApps devuelve vacío sin búsqueda).
     val apps = remember(state.apps, query) { if (query.isBlank()) state.apps else filterApps(state.apps, query) }
-    val current = state.favorites.getOrNull(slot)
     val noRipple = remember { MutableInteractionSource() }
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable(noRipple, null, onClick = onClose),
@@ -881,12 +920,9 @@ private fun TilePicker(state: HomeState, slot: Int, landscape: Boolean, onPick: 
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Title("ELIGE", "UNA APP", 32.sp)
+                    Title(line1, line2, 32.sp)
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Cuadro ${slot + 1}" + (current?.let { " · ahora: ${it.label}" } ?: " · vacío"),
-                        style = m(16.sp, 500, Gray),
-                    )
+                    Text(subtitle, style = m(16.sp, 500, Gray))
                 }
                 Box(Modifier.size(52.dp).clip(CircleShape).widgetClick(onClickLabel = "Cerrar", onClick = onClose), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Close, "Cerrar", Modifier.size(30.dp), tint = Color.White)
@@ -1063,7 +1099,15 @@ private fun EventCard(e: CalendarEvent, sub: String, onClick: () -> Unit) {
 private fun Musica(state: HomeState, actions: LauncherActions, landscape: Boolean) {
     val media = state.media
     val ask = state.mediaSupported && !state.notificationAccess
-    val openApp = { if (media != null) actions.openMediaApp(media) else actions.openMusicApp() }
+    val music = state.musicApp
+    val pickMusic = LocalPickMusic.current
+    val openApp = {
+        when {
+            media != null -> actions.openMediaApp(media)
+            music != null -> actions.launch(music)
+            else -> pickMusic()
+        }
+    }
     val disc = @Composable { size: Dp ->
         Box(Modifier.widgetClick(onClickLabel = "Abrir la app de música", onClick = openApp)) { Vinyl(media, size) }
     }
@@ -1088,12 +1132,26 @@ private fun Musica(state: HomeState, actions: LauncherActions, landscape: Boolea
                     when {
                         ask -> "Para ver lo que suena y manejarlo desde aquí, activa el acceso a notificaciones."
                         state.mediaSupported -> "Pon música en cualquier app y aparecerá aquí."
-                        else -> "Esta versión no lee lo que suena. Toca el disco para abrir tu app de música."
+                        else -> "La versión ligera no puede ver qué suena; la completa, con el acceso a notificaciones, sí. Toca el disco para abrir tu app de música."
                     },
                     style = m(19.sp, 600), textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(16.dp))
-                if (ask) BlackButton("Activar acceso") { actions.request(Permission.NOTIFICATIONS_ACCESS) } else BlackButton("Abrir música", actions::openMusicApp)
+                if (ask) {
+                    BlackButton("Activar acceso") { actions.request(Permission.NOTIFICATIONS_ACCESS) }
+                } else if (music == null) {
+                    BlackButton("Elegir app de música", pickMusic)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BlackButton("Abrir ${music.label}", openApp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            "Cambiar", style = m(17.sp, 700),
+                            modifier = Modifier.clip(RoundedCornerShape(22.dp)).border(2.dp, Black, RoundedCornerShape(22.dp))
+                                .widgetClick(onClickLabel = "Cambiar la app de música", onClick = pickMusic).padding(horizontal = 22.dp, vertical = 10.dp),
+                        )
+                    }
+                }
             }
         }
     }

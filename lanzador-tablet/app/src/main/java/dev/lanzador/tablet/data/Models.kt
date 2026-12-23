@@ -92,6 +92,8 @@ data class LauncherSettings(
     val pliegueColor: Int = PLIEGUE_ORANGE,
     /** En Pliegue, deslizar a los lados cambia de pestaña. */
     val pliegueGestures: Boolean = true,
+    /** App que abre el disco de la pestaña Música (clave de la app); nula = buscarla sola. */
+    val musicApp: String? = null,
     val firstRunDone: Boolean = false,
 ) {
     fun effectiveStyle(today: LocalDate = LocalDate.now()): LauncherStyle =

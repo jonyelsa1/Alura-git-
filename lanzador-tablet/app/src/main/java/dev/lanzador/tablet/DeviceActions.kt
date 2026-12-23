@@ -16,6 +16,7 @@ import android.provider.CalendarContract
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.widget.Toast
+import dev.lanzador.tablet.data.MusicApps
 import dev.lanzador.tablet.data.AppEntry
 import dev.lanzador.tablet.data.AppListKind
 import dev.lanzador.tablet.data.CalendarEvent
@@ -226,7 +227,15 @@ class DeviceActions(
     }
 
     override fun openMusicApp() {
-        start(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC))
+        val pm = activity.packageManager
+        val saved = prefs.settings.value.musicApp?.let(MusicApps::packageOf)
+        val launch = (listOfNotNull(saved) + MusicApps.KNOWN).firstNotNullOfOrNull { runCatching { pm.getLaunchIntentForPackage(it) }.getOrNull() }
+        val selector = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
+        when {
+            launch != null -> start(launch)
+            selector.resolveActivity(pm) != null -> start(selector)
+            else -> toast("No encuentro una app de música. En el estilo Pliegue puedes elegirla en la pestaña Música.")
+        }
     }
 
     override fun mediaPlayPause() = NotificationHub.playPause()
