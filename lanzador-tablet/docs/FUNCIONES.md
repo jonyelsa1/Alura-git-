@@ -39,7 +39,7 @@ Esta lista es la referencia común para las dos versiones.
 | 24 | Widgets | Widget del tiempo propio, que se adapta al tamaño y también alterna las dos ciudades | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12) |
 | 25 | Ajustes | Ocho colores de tema | sí | sí |
 | 26 | Ajustes | Hueco para la barra de navegación, encendido o apagado | sí | sí |
-| 27 | Ajustes | Siete idiomas: inglés, indonesio, español, portugués, italiano, francés y alemán | sí | ? hecho en Pliegue, cajón, ajustes y avisos; en 3.1 el idioma se fija antes de la primera pantalla; Cristal, Expresivo, Bento y Enfoque siguen en español |
+| 27 | Ajustes | Siete idiomas: inglés, indonesio, español, portugués, italiano, francés y alemán | sí | ? hecho en Pliegue, cajón, ajustes y avisos; en 3.1 el idioma se fija antes de la primera pantalla; falta probarlo en la tablet. Cristal, Expresivo, Bento y Enfoque se quedan en español por decisión del usuario (24/12/2026) |
 | 28 | Gestos | Desde abajo: inicio. Desde abajo y dejando el dedo quieto: recientes. Desde un lado: atrás | sí | no: la tablet conserva los botones de Android |
 | 29 | Gestos | Aviso para recuperar los botones si no hay ni botones ni gestos | parcial: hecho, pero nunca visto en un móvil real | no: la tablet conserva los botones de Android |
 
@@ -76,6 +76,8 @@ La hizo la sesión del móvil con la tablet por cable: Teclast T65Max, Android 1
 **Respuesta de la sesión de la tablet (24/12/2026).** Lo que la revisión vio y lo que dice el código coinciden. En 3.0 se ha añadido lo que faltaba, salvo los gestos 28 y 29, y el fallo de «Cargando la previsión…» está corregido (ver «Cambios»). Lo nuevo se ha probado con pruebas automáticas en el ordenador (Robolectric: 61 pruebas y capturas de cada pestaña en horizontal y vertical), no en la tablet ni en un emulador; por eso va con `?`.
 
 Distribución de los widgets en la tablet: cuatro columnas en horizontal y dos en vertical; un widget ancho ocupa dos columnas y uno de medio ancho, una.
+
+**Decisión del usuario (24/12/2026).** Cristal, Expresivo, Bento y Enfoque se quedan en español a propósito: no se traducen y no cuentan como pendiente. Los siete idiomas son para Pliegue, el cajón de apps, los ajustes y los avisos.
 
 ## Código
 
