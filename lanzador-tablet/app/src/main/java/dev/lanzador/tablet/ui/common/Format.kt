@@ -1,5 +1,7 @@
 package dev.lanzador.tablet.ui.common
 
+import dev.lanzador.tablet.data.I18n
+import dev.lanzador.tablet.data.tr
 import android.content.Context
 import android.os.SystemClock
 import android.text.format.DateFormat
@@ -82,13 +84,16 @@ fun is24Hour(): Boolean {
     return remember(context) { DateFormat.is24HourFormat(context) }
 }
 
-private val locale: Locale get() = Locale.getDefault()
+private val locale: Locale get() = I18n.locale
 
 private fun pattern(skeleton: String, fallback: String): DateTimeFormatter = runCatching {
     DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
 }.getOrElse { DateTimeFormatter.ofPattern(fallback, locale) }
 
 private fun String.capitalized() = replaceFirstChar { it.titlecase(locale) }
+
+/** Quita el punto de las abreviaturas («dom.», «Nov.») sin tocar «07.00» ni «21.». */
+fun String.noAbbrevDots(): String = replace(Regex("(?<=\\p{L})\\."), "")
 
 fun formatClock(now: LocalDateTime, is24: Boolean): String =
     now.format(DateTimeFormatter.ofPattern(if (is24) "H:mm" else "h:mm", locale))
@@ -108,15 +113,15 @@ fun formatWeekday(now: LocalDateTime): String = now.format(DateTimeFormatter.ofP
 fun formatDayMonth(now: LocalDateTime): String = now.format(pattern("dMMMM", "d MMMM"))
 
 /** «sáb 21» */
-fun formatShortDay(now: LocalDateTime): String = now.format(pattern("EEEd", "EEE d")).replace(".", "")
+fun formatShortDay(now: LocalDateTime): String = now.format(pattern("EEEd", "EEE d")).noAbbrevDots()
 
 /** «nov» */
-fun formatMonthShort(now: LocalDateTime): String = now.format(DateTimeFormatter.ofPattern("MMM", locale)).replace(".", "")
+fun formatMonthShort(now: LocalDateTime): String = now.format(DateTimeFormatter.ofPattern("MMM", locale)).noAbbrevDots()
 
 fun greeting(hour: Int) = when (hour) {
-    in 6..13 -> "Buenos días"
-    in 14..20 -> "Buenas tardes"
-    else -> "Buenas noches"
+    in 6..13 -> tr("Buenos días")
+    in 14..20 -> tr("Buenas tardes")
+    else -> tr("Buenas noches")
 }
 
 fun formatTimeOf(millis: Long, is24: Boolean): String =
@@ -124,23 +129,23 @@ fun formatTimeOf(millis: Long, is24: Boolean): String =
         .format(DateTimeFormatter.ofPattern(if (is24) "H:mm" else "h:mm a", locale))
 
 fun eventTime(event: CalendarEvent, is24: Boolean): String =
-    if (event.allDay) "Todo el día" else formatTimeOf(event.begin, is24)
+    if (event.allDay) tr("Todo el día") else formatTimeOf(event.begin, is24)
 
 /** «en 9 h 25 min», «en 5 min», «ahora» */
 fun countdown(from: Long, to: Long): String {
     val minutes = ((to - from) / 60_000L).toInt()
     return when {
-        minutes <= 0 -> "ahora"
-        minutes < 60 -> "en $minutes min"
-        minutes % 60 == 0 -> "en ${minutes / 60} h"
-        else -> "en ${minutes / 60} h ${minutes % 60} min"
+        minutes <= 0 -> tr("ahora")
+        minutes < 60 -> tr("en %s min", minutes)
+        minutes % 60 == 0 -> tr("en %s h", minutes / 60)
+        else -> tr("en %s h %s min", minutes / 60, minutes % 60)
     }
 }
 
 /** «día 22 · 7:00» o «lun 7:00» para la alarma. */
 fun formatAlarm(millis: Long, is24: Boolean): String {
     val dt = LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneId.systemDefault())
-    return dt.format(pattern(if (is24) "EEEHmm" else "EEEhmma", "EEE H:mm")).replace(".", "")
+    return dt.format(pattern(if (is24) "EEEHmm" else "EEEhmma", "EEE H:mm")).noAbbrevDots()
 }
 
 fun formatDuration(ms: Long): String {

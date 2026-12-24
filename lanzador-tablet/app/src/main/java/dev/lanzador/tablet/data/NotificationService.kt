@@ -42,6 +42,10 @@ object NotificationHub {
 
     fun next() { controller?.transportControls?.skipToNext() }
 
+    fun seekTo(ms: Long) { controller?.transportControls?.seekTo(ms.coerceAtLeast(0)) }
+
+    val hasController: Boolean get() = controller != null
+
     fun previous() { controller?.transportControls?.skipToPrevious() }
 }
 
@@ -61,6 +65,7 @@ class NotificationService : NotificationListenerService() {
     private val callback = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) = publishMedia()
         override fun onMetadataChanged(metadata: MediaMetadata?) = publishMedia()
+        override fun onQueueChanged(queue: MutableList<android.media.session.MediaSession.QueueItem>?) = publishMedia()
         override fun onSessionDestroyed() = pick(activeSessions())
     }
 
@@ -132,6 +137,9 @@ class NotificationService : NotificationListenerService() {
         val art: Bitmap? = metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: metadata.description?.iconBitmap
+        val queue = runCatching { c.queue }.getOrNull().orEmpty()
+        val index = queue.indexOfFirst { it.queueId == state?.activeQueueItemId }
+        val next = if (index >= 0) queue.getOrNull(index + 1)?.description?.title?.toString().orEmpty() else ""
         val scaled = art?.let { if (it.width > 256) Bitmap.createScaledBitmap(it, 256, 256 * it.height / it.width, true) else it }
         NotificationHub._media.value = MediaInfo(
             packageName = c.packageName,
@@ -145,6 +153,8 @@ class NotificationService : NotificationListenerService() {
             positionMs = state?.position ?: 0L,
             positionAt = state?.lastPositionUpdateTime?.takeIf { it > 0 } ?: SystemClock.elapsedRealtime(),
             speed = state?.playbackSpeed ?: 1f,
+            album = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty(),
+            next = next,
         )
     }
 }

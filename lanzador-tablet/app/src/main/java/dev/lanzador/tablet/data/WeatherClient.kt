@@ -17,7 +17,7 @@ object WeatherClient {
 
     suspend fun searchPlaces(query: String): List<WeatherPlace> = withContext(Dispatchers.IO) {
         val q = URLEncoder.encode(query.trim(), "UTF-8")
-        val json = JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?name=$q&count=6&language=es&format=json"))
+        val json = JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?name=$q&count=6&language=${I18n.lang}&format=json"))
         val results = json.optJSONArray("results") ?: return@withContext emptyList()
         (0 until results.length()).map { i ->
             val o = results.getJSONObject(i)
@@ -35,7 +35,7 @@ object WeatherClient {
             "&current=temperature_2m,weather_code,is_day,relative_humidity_2m,wind_speed_10m,apparent_temperature" +
             "&hourly=temperature_2m,weather_code,is_day&forecast_hours=9" +
             "&daily=temperature_2m_max,temperature_2m_min,weather_code" +
-            "&timezone=auto&forecast_days=4"
+            "&timezone=auto&forecast_days=7"
         val json = JSONObject(get(url))
         val current = json.getJSONObject("current")
         val daily = json.getJSONObject("daily")
@@ -92,16 +92,16 @@ object WeatherClient {
 
 /** Códigos WMO que devuelve Open-Meteo. */
 fun weatherDescription(code: Int): String = when (code) {
-    0 -> "Despejado"
-    1 -> "Casi despejado"
-    2 -> "Nubes y claros"
-    3 -> "Nublado"
-    45, 48 -> "Niebla"
-    in 51..57 -> "Llovizna"
-    in 61..67 -> "Lluvia"
-    in 71..77 -> "Nieve"
-    in 80..82 -> "Chubascos"
-    85, 86 -> "Chubascos de nieve"
-    in 95..99 -> "Tormenta"
-    else -> "Sin datos"
+    0 -> tr("Despejado")
+    1 -> tr("Casi despejado")
+    2 -> tr("Nubes y claros")
+    3 -> tr("Nublado")
+    45, 48 -> tr("Niebla")
+    in 51..57 -> tr("Llovizna")
+    in 61..67 -> tr("Lluvia")
+    in 71..77 -> tr("Nieve")
+    in 80..82 -> tr("Chubascos")
+    85, 86 -> tr("Chubascos de nieve")
+    in 95..99 -> tr("Tormenta")
+    else -> tr("Sin datos")
 }

@@ -1,5 +1,23 @@
 package dev.lanzador.tablet
 
+import dev.lanzador.tablet.data.I18n
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import dev.lanzador.tablet.data.LocalWidgetHub
+import dev.lanzador.tablet.data.WidgetSource
+import dev.lanzador.tablet.data.WidgetOption
+import dev.lanzador.tablet.data.WidgetHub
+import dev.lanzador.tablet.data.WEATHER_WIDGET
+import dev.lanzador.tablet.data.PlacedWidget
+import dev.lanzador.tablet.data.MemoryWidgets
 import android.content.ComponentName
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
@@ -72,6 +90,9 @@ import java.util.Locale
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "es-rES-w1280dp-h800dp-land-hdpi")
 class ScreenshotTest {
+    @org.junit.Before fun spanish() { I18n.lang = "es" }
+    @org.junit.After fun backToSpanish() { I18n.lang = "es" }
+
 
     @get:Rule
     val compose = createComposeRule()
@@ -99,6 +120,19 @@ class ScreenshotTest {
     @Test fun pliegueCalendario() = shot("pliegue-calendario", LauncherStyle.PLIEGUE, tab = PliegueTab.CALENDARIO)
     @Test fun pliegueMusica() = shot("pliegue-musica", LauncherStyle.PLIEGUE, tab = PliegueTab.MUSICA)
     @Test fun pliegueTiempo() = shot("pliegue-tiempo", LauncherStyle.PLIEGUE, tab = PliegueTab.TIEMPO)
+    @Test fun pliegueWidgets() = shot("pliegue-widgets", LauncherStyle.PLIEGUE, tab = PliegueTab.WIDGETS, widgets = sampleWidgets())
+    @Test fun pliegueWidgetsMandos() = shot("pliegue-widgets-mandos", LauncherStyle.PLIEGUE, tab = PliegueTab.WIDGETS, widgets = sampleWidgets().apply { selected = 1 })
+    @Test fun pliegueElegirWidget() = shot("pliegue-elegir-widget", LauncherStyle.PLIEGUE, tab = PliegueTab.WIDGETS, widgets = sampleWidgets().apply { choosing = true })
+
+    @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
+    fun pliegueWidgetsVertical() = shot("pliegue-widgets-vertical", LauncherStyle.PLIEGUE, w = 1200, h = 1920, tab = PliegueTab.WIDGETS, widgets = sampleWidgets())
+
+    @Test fun pliegueIngles() = shot("pliegue-ingles", LauncherStyle.PLIEGUE, lang = "en")
+    @Test fun pliegueTemaIngles() = shot("pliegue-tema-ingles", LauncherStyle.PLIEGUE, theme = true, lang = "en")
+    @Test fun pliegueTiempoAleman() = shot("pliegue-tiempo-aleman", LauncherStyle.PLIEGUE, tab = PliegueTab.TIEMPO, lang = "de")
+    @Test fun pliegueWidgetsIndonesio() = shot("pliegue-widgets-indonesio", LauncherStyle.PLIEGUE, tab = PliegueTab.WIDGETS, widgets = sampleWidgets(), lang = "id")
+
+    @Test fun pliegueTiempoSegunda() = shot("pliegue-tiempo-segunda", LauncherStyle.PLIEGUE, tab = PliegueTab.TIEMPO, advanceMs = 7_000)
     @Test fun pliegueElegirApp() = shot("pliegue-elegir-app", LauncherStyle.PLIEGUE, picking = 1)
     @Test fun pliegueCalendarioDia() = shot("pliegue-calendario-dia", LauncherStyle.PLIEGUE, tab = PliegueTab.CALENDARIO, day = time.toLocalDate().plusDays(4))
 
@@ -131,16 +165,45 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
     fun expresivoVertical() = shot("expresivo-vertical", LauncherStyle.EXPRESIVO, w = 1200, h = 1920)
 
-    private fun shot(name: String, style: LauncherStyle, overlay: Overlay = Overlay.NONE, w: Int = 1920, h: Int = 1200, tab: PliegueTab = PliegueTab.INICIO, picking: Int? = null, theme: Boolean = false, color: Int? = null, day: java.time.LocalDate? = null) {
+    private fun shot(name: String, style: LauncherStyle, overlay: Overlay = Overlay.NONE, w: Int = 1920, h: Int = 1200, tab: PliegueTab = PliegueTab.INICIO, picking: Int? = null, theme: Boolean = false, color: Int? = null, day: java.time.LocalDate? = null, advanceMs: Long = 0, widgets: WidgetHub? = null, lang: String = "es") {
+        I18n.lang = lang
         val base = sampleState(style)
         val state = if (color == null) base else base.copy(settings = base.settings.copy(pliegueColor = color))
         val backdrop = makeBackdrop(style, WallpaperMode.STYLE, null, IntSize(w, h), 1.5f)
         compose.setContent {
-            CompositionLocalProvider(LocalFixedTime provides time, LocalPliegueTab provides tab, LocalPickingSlot provides picking, LocalThemePanelOpen provides theme, LocalCalendarDay provides day) {
+            CompositionLocalProvider(LocalFixedTime provides time, LocalPliegueTab provides tab, LocalPickingSlot provides picking, LocalThemePanelOpen provides theme, LocalCalendarDay provides day, LocalWidgetHub provides widgets) {
                 LauncherScreen(state, PreviewActions, initialOverlay = overlay, backdropOverride = backdrop)
             }
         }
+        if (advanceMs > 0) {
+            compose.mainClock.advanceTimeBy(advanceMs)
+            compose.waitForIdle()
+        }
         compose.onRoot().captureRoboImage(File(out, "$name.png").path)
+    }
+
+    /** Página de widgets de muestra: el del tiempo propio y dos dibujados aquí (no son de ninguna app real). */
+    private fun sampleWidgets() = MemoryWidgets(
+        listOf(PlacedWidget(WEATHER_WIDGET, false, 4), PlacedWidget(1, true, 4), PlacedWidget(2, true, 4)),
+        listOf(
+            WidgetSource("demo.reloj", "Reloj", null, listOf(WidgetOption("r1", "Digital", 2, 2), WidgetOption("r2", "Analógico", 2, 2), WidgetOption("r3", "Ciudades", 4, 2))),
+            WidgetSource("demo.notas", "Notas", null, listOf(WidgetOption("n1", "Nota", 2, 2), WidgetOption("n2", "Lista", 2, 3))),
+            WidgetSource("demo.calendario", "Calendario", null, listOf(WidgetOption("c1", "Agenda", 4, 3))),
+        ),
+    ) { id, modifier ->
+        Box(modifier.background(androidx.compose.ui.graphics.Color(0xFFF1EEF8)), contentAlignment = Alignment.Center) {
+            if (id == 1) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("sáb, 21 nov", fontSize = 18.sp, color = androidx.compose.ui.graphics.Color(0xFF45464F))
+                    Text("10:05", fontSize = 72.sp, color = androidx.compose.ui.graphics.Color(0xFF3C4A8C))
+                }
+            } else {
+                Column(Modifier.fillMaxSize().padding(20.dp)) {
+                    Text("Lista de la compra", fontSize = 20.sp, color = androidx.compose.ui.graphics.Color(0xFF1B1B1F))
+                    listOf("Pan", "Leche", "Tomates", "Café").forEach { Text("•  $it", fontSize = 18.sp, color = androidx.compose.ui.graphics.Color(0xFF45464F), modifier = Modifier.padding(top = 8.dp)) }
+                }
+            }
+        }
     }
 
     /** Eventos de muestra repartidos por el mes, para los puntos y la vista de un día. */
@@ -177,7 +240,7 @@ class ScreenshotTest {
                         HourForecast(hr, t, listOf(2, 0, 0, 2, 2, 3, 51, 61, 3)[i], true)
                     },
                     humidity = 64, windKmh = 5, feelsLike = 12,
-                    daily = listOf(2 to (17 to 6), 3 to (16 to 4), 61 to (13 to 7), 1 to (18 to 8)).mapIndexed { i, (code, mm) ->
+                    daily = listOf(2 to (17 to 6), 3 to (16 to 4), 61 to (13 to 7), 1 to (18 to 8), 0 to (19 to 7), 80 to (14 to 9), 45 to (12 to 5)).mapIndexed { i, (code, mm) ->
                         DayForecast(time.toLocalDate().plusDays(i.toLong()), code, mm.first, mm.second)
                     },
                 ),
@@ -193,7 +256,7 @@ class ScreenshotTest {
                 CalendarEvent(4, "Desayuno con Marta", at(10, 0, 1), at(11, 0, 1), false, 0xFFFF8A80.toInt()),
                 monthSample(),
             ),
-            media = MediaInfo(pkg("Música"), "Clair de lune", "Claude Debussy", albumArt().asImageBitmap(), true, 302_000, 134_000, SystemClock.elapsedRealtime(), 0f),
+            media = MediaInfo(pkg("Música"), "Clair de lune", "Claude Debussy", albumArt().asImageBitmap(), true, 302_000, 134_000, SystemClock.elapsedRealtime(), 0f, album = "Suite bergamasque", next = "Rêverie"),
             notifications = mapOf(pkg("WhatsApp") to NotifSummary(pkg("WhatsApp"), 2, "Marta", "¿Quedamos mañana a las 10?"), pkg("Gmail") to NotifSummary(pkg("Gmail"), 3, "Banco", "Tu extracto de noviembre")),
             notificationAccess = true,
             photos = PhotoUi.Ready("Hace un año", "21 de noviembre de 2025 · 14 fotos", landscapePhoto().asImageBitmap(), Uri.EMPTY),
@@ -208,7 +271,14 @@ class ScreenshotTest {
             darkTextOnWallpaper = false,
             homePresses = 0,
             loadingApps = false,
-            weather2 = WeatherUi.Ready(WeatherNow("Lima", 22, 1, true, 24, 18, timezone = "America/Lima")),
+            weather2 = WeatherUi.Ready(
+                WeatherNow(
+                    "Lima", 22, 1, true, 24, 18, humidity = 78, windKmh = 14, feelsLike = 23, timezone = "America/Lima",
+                    daily = listOf(1 to (24 to 18), 2 to (23 to 18), 3 to (22 to 17), 51 to (21 to 17), 1 to (24 to 18), 0 to (25 to 19), 2 to (24 to 18)).mapIndexed { i, (code, mm) ->
+                        DayForecast(time.toLocalDate().plusDays(i.toLong()), code, mm.first, mm.second)
+                    },
+                ),
+            ),
             deviceInfo = DeviceInfo("TECLAST, T65MAX", "14", "T606 · 8 núcleos", 4.21, 7.62, 38.0, 118.0),
         )
     }

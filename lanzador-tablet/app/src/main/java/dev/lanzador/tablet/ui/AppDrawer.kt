@@ -1,5 +1,7 @@
 package dev.lanzador.tablet.ui
 
+import dev.lanzador.tablet.data.I18n
+import dev.lanzador.tablet.data.tr
 import dev.lanzador.tablet.ui.theme.LocalPliegueAccent
 import dev.lanzador.tablet.ui.theme.pliegueGradient
 import android.content.pm.ApplicationInfo
@@ -123,9 +125,11 @@ fun sectionOf(label: String): String {
 }
 
 /** Etiquetas automáticas a partir de la categoría que declara cada app. */
-enum class AppTag(val label: String) {
+enum class AppTag(private val es: String) {
     ALL("Todas"), FAVORITES("Favoritas"), SOCIAL("Comunicación"), PRODUCTIVITY("Trabajo"),
     MEDIA("Multimedia"), NEWS("Lectura"), MAPS("Mapas"), GAMES("Juegos");
+
+    val label: String get() = tr(es)
 
     fun matches(app: AppEntry, favorites: Set<String>): Boolean = when (this) {
         ALL -> true
@@ -225,7 +229,7 @@ fun AppDrawer(
                 Row(Modifier.fillMaxWidth().padding(end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                     SearchBox(
                         style, query, { query = it }, focusRequester,
-                        hint = "Buscar en ${state.apps.size} apps",
+                        hint = tr("Buscar en %s apps", state.apps.size),
                         onGo = {
                             val first = results.firstOrNull()
                             when {
@@ -237,9 +241,9 @@ fun AppDrawer(
                     )
                     Spacer(Modifier.width(14.dp))
                     Box(
-                        Modifier.size(60.dp).clip(CircleShape).background(fieldColor(style)).clickable(onClickLabel = "Cerrar", onClick = close),
+                        Modifier.size(60.dp).clip(CircleShape).background(fieldColor(style)).clickable(onClickLabel = tr("Cerrar"), onClick = close),
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Rounded.Close, "Cerrar", Modifier.size(26.dp)) }
+                    ) { Icon(Icons.Rounded.Close, tr("Cerrar"), Modifier.size(26.dp)) }
                 }
                 if (query.isBlank()) {
                     val tags = remember(state.apps, state.favoriteKeys) {
@@ -326,10 +330,10 @@ private fun SearchBox(
         )
         if (query.isNotEmpty()) {
             Box(Modifier.size(44.dp).clip(CircleShape).clickable { onChange("") }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Close, "Borrar", Modifier.size(22.dp))
+                Icon(Icons.Rounded.Close, tr("Borrar"), Modifier.size(22.dp))
             }
         } else {
-            Text("Intro: buscar en la web", style = MaterialTheme.typography.bodySmall.copy(color = scheme.onSurfaceVariant), modifier = Modifier.padding(end = 14.dp))
+            Text(tr("Intro: buscar en la web"), style = MaterialTheme.typography.bodySmall.copy(color = scheme.onSurfaceVariant), modifier = Modifier.padding(end = 14.dp))
         }
     }
 }
@@ -422,7 +426,7 @@ private fun AllApps(
 
     if (items.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(if (state.loadingApps) "Cargando apps…" else "No hay apps con esta etiqueta", style = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurfaceVariant))
+            Text(if (state.loadingApps) tr("Cargando apps…") else tr("No hay apps con esta etiqueta"), style = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurfaceVariant))
         }
         return
     }
@@ -442,7 +446,7 @@ private fun AllApps(
             ) { item ->
                 when (item) {
                     is DrawerItem.Header -> Text(
-                        item.title.uppercase(),
+                        tr(item.title).uppercase(I18n.locale),
                         style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp, color = scheme.onSurfaceVariant),
                         modifier = Modifier.padding(start = 12.dp, top = 18.dp, bottom = 4.dp),
                     )
@@ -480,12 +484,12 @@ private fun Results(state: HomeState, actions: LauncherActions, results: List<Ap
         ) {
             Icon(Icons.Rounded.Public, null, Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
-            Text("Buscar «${query.trim()}» en la web", style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, color = scheme.onSurface))
+            Text(tr("Buscar «%s» en la web", query.trim()), style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, color = scheme.onSurface))
         }
         Spacer(Modifier.height(10.dp))
         if (results.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Ninguna app coincide con «${query.trim()}»", style = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurfaceVariant))
+                Text(tr("Ninguna app coincide con «%s»", query.trim()), style = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurfaceVariant))
             }
         } else {
             LazyVerticalGrid(columns = columnsFor(state.style), modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {

@@ -1,5 +1,6 @@
 package dev.lanzador.tablet.ui
 
+import dev.lanzador.tablet.data.tr
 import androidx.compose.runtime.Immutable
 import dev.lanzador.tablet.data.AppEntry
 import dev.lanzador.tablet.data.AppListKind
@@ -49,7 +50,13 @@ data class HomeState(
     val darkTextOnWallpaper: Boolean = false,
     val homePresses: Int = 0,
     val loadingApps: Boolean = false,
+    /** Permiso de ubicación aproximada concedido (población automática). */
+    val locationAllowed: Boolean = false,
 ) {
+    /** Ciudad del tiempo: la escrita a mano o, sin ella, la de la ubicación. */
+    val place: WeatherPlace? get() = settings.weatherPlace ?: settings.autoPlace.takeIf { locationAllowed }
+    /** La ciudad sale de la ubicación de la tablet. */
+    val autoPlace: Boolean get() = settings.weatherPlace == null && locationAllowed
     /** App de música a la que lleva el disco (elegida o encontrada sola). */
     val musicApp: AppEntry? get() = dev.lanzador.tablet.data.MusicApps.pick(apps, settings.musicApp)
     val todayEvents: List<CalendarEvent> get() = (calendar as? CalendarUi.Ready)?.today.orEmpty()
@@ -83,6 +90,7 @@ fun buildHomeState(
     mediaSupported: Boolean = true,
     deviceInfo: dev.lanzador.tablet.data.DeviceInfo = dev.lanzador.tablet.data.DeviceInfo(),
     weather2: WeatherUi = WeatherUi.NotSet,
+    locationAllowed: Boolean = false,
 ): HomeState {
     val byKey = apps.associateBy { it.key }
     val visible = apps.filter { it.key !in hiddenKeys }
@@ -118,13 +126,14 @@ fun buildHomeState(
         mediaSupported = mediaSupported,
         deviceInfo = deviceInfo,
         weather2 = weather2,
+        locationAllowed = locationAllowed,
     )
 }
 
 /** Pantallas de Ajustes de Android que abren las filas de información de Pliegue. */
 enum class SystemPage { DEVICE_INFO, APPS, STORAGE }
 
-enum class QuickAction(val label: String) {
+enum class QuickAction(private val es: String) {
     WIFI("Wi-Fi"),
     BLUETOOTH("Bluetooth"),
     DND("Silencio"),
@@ -134,9 +143,12 @@ enum class QuickAction(val label: String) {
     DISPLAY("Pantalla"),
     BATTERY("Batería"),
     SETTINGS("Ajustes"),
+    ;
+
+    val label: String get() = tr(es)
 }
 
-enum class Permission { CALENDAR, PHOTOS, NOTIFICATIONS_ACCESS }
+enum class Permission { CALENDAR, PHOTOS, NOTIFICATIONS_ACCESS, LOCATION }
 
 /** Acceso directo de una app; [handle] es el ShortcutInfo real en el dispositivo. */
 data class ShortcutItem(val label: String, val handle: Any?)
@@ -162,6 +174,8 @@ interface LauncherActions {
     fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) {}
     suspend fun searchPlaces(query: String): List<WeatherPlace> = emptyList()
     fun refreshWeather() {}
+    /** Quita la ciudad escrita a mano y usa la ubicación (pide el permiso si hace falta). */
+    fun useLocation() {}
     fun openWallpaperPicker() {}
     fun openDefaultLauncherSettings() {}
     fun setStyle(style: LauncherStyle) {}
@@ -179,6 +193,10 @@ interface LauncherActions {
     fun mediaPlayPause() {}
     fun mediaNext() {}
     fun mediaPrevious() {}
+    /** Lleva la canción a ese punto (barra de progreso). */
+    fun mediaSeek(positionMs: Long) {}
+    /** Sube o baja el volumen de la música. */
+    fun volume(up: Boolean) {}
     fun addTask(text: String) {}
     fun toggleTask(task: TaskItem) {}
     fun deleteTask(task: TaskItem) {}

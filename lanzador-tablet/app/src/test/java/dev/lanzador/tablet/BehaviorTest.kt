@@ -1,5 +1,24 @@
 package dev.lanzador.tablet
 
+import dev.lanzador.tablet.data.I18n
+import androidx.compose.ui.test.printToString
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
+import dev.lanzador.tablet.data.LocalWidgetHub
+import dev.lanzador.tablet.data.WidgetSource
+import dev.lanzador.tablet.data.WidgetOption
+import dev.lanzador.tablet.data.WEATHER_WIDGET
+import dev.lanzador.tablet.data.PlacedWidget
+import dev.lanzador.tablet.data.MemoryWidgets
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import dev.lanzador.tablet.ui.styles.PLACE_TURN_MS
+import dev.lanzador.tablet.data.DayForecast
+import dev.lanzador.tablet.data.WeatherUi
+import dev.lanzador.tablet.data.WeatherPlace
+import dev.lanzador.tablet.data.WeatherNow
 import android.content.Intent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -72,6 +91,10 @@ private class Recorder : LauncherActions {
     override fun webSearch(query: String) { calls += "webSearch" }
     override fun voiceSearch() { calls += "voiceSearch" }
     override fun mediaPlayPause() { calls += "mediaPlayPause" }
+    override fun mediaNext() { calls += "mediaNext" }
+    var seekedTo: Long? = null
+    override fun mediaSeek(positionMs: Long) { calls += "mediaSeek"; seekedTo = positionMs }
+    override fun volume(up: Boolean) { calls += if (up) "volume+" else "volume-" }
     var replaced: Pair<Int, String>? = null
     override fun replaceFavorite(slot: Int, app: AppEntry) { calls += "replaceFavorite"; replaced = slot to app.label }
     override fun timerStart() { calls += "timerStart" }
@@ -90,6 +113,9 @@ private class Recorder : LauncherActions {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "es-rES-w1280dp-h800dp-land-hdpi")
 class BehaviorTest {
+    @org.junit.Before fun spanish() { I18n.lang = "es" }
+    @org.junit.After fun backToSpanish() { I18n.lang = "es" }
+
 
     @get:Rule
     val compose = createComposeRule()
@@ -383,6 +409,150 @@ class BehaviorTest {
         compose.waitForIdle()
         compose.onNodeWithText("NOVIEMBRE 2026").assertExists()
         assertEquals("Moverse por el calendario no abre nada", emptyList<String>(), rec.calls)
+    }
+
+    @Test
+    fun pliegue_tiempo_lasDosCiudadesSeTurnanCada6Segundos() {
+        fun now(place: String, temp: Int, feels: Int) = WeatherNow(place, temp, 1, true, temp + 2, temp - 4, feelsLike = feels,
+            daily = (0..6).map { DayForecast(java.time.LocalDate.of(2026, 11, 21).plusDays(it.toLong()), 1, temp + 2, temp - 4) })
+        val madrid = WeatherPlace("Madrid", "España", 40.4, -3.7)
+        val lima = WeatherPlace("Lima", "Perú", -12.05, -77.04)
+        compose.setContent {
+            CompositionLocalProvider(LocalFixedTime provides LocalDateTime.of(2026, 11, 21, 10, 5), LocalPliegueTab provides PliegueTab.TIEMPO) {
+                LauncherScreen(
+                    state(LauncherStyle.PLIEGUE).copy(
+                        settings = LauncherSettings(style = LauncherStyle.PLIEGUE, firstRunDone = true, weatherPlace = madrid, secondPlace = lima),
+                        weather = WeatherUi.Ready(now("Madrid", 14, 12)), weather2 = WeatherUi.Ready(now("Lima", 22, 23)),
+                    ),
+                    Recorder(), backdropOverride = Backdrop.None,
+                )
+            }
+        }
+        // Empieza por la primera ciudad, con seis días de previsión.
+        compose.onNodeWithText("16° / 10° · Sensación 12°").assertExists()
+        assertEquals(6, compose.onAllNodesWithText("Máx 16°").fetchSemanticsNodes().size)
+        compose.mainClock.advanceTimeBy(PLACE_TURN_MS + 1_000)
+        compose.waitForIdle()
+        compose.onNodeWithText("24° / 18° · Sensación 23°").assertExists()
+        assertEquals(6, compose.onAllNodesWithText("Máx 24°").fetchSemanticsNodes().size)
+        compose.mainClock.advanceTimeBy(PLACE_TURN_MS + 1_000)
+        compose.waitForIdle()
+        compose.onNodeWithText("16° / 10° · Sensación 12°").assertExists()
+    }
+
+    @Test
+    fun pliegue_tiempo_errorSeVeComoErrorYOfreceReintentar() {
+        val rec = Recorder()
+        compose.setContent {
+            CompositionLocalProvider(LocalFixedTime provides LocalDateTime.of(2026, 11, 21, 10, 5), LocalPliegueTab provides PliegueTab.TIEMPO) {
+                LauncherScreen(state(LauncherStyle.PLIEGUE).copy(weather = WeatherUi.Error("Madrid")), rec, backdropOverride = Backdrop.None)
+            }
+        }
+        compose.onNodeWithText("No se pudo cargar la previsión de Madrid", substring = true).assertExists()
+        assertEquals(0, compose.onAllNodesWithText("Cargando", substring = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Reintentar").performClick()
+        assertEquals(listOf("refreshWeather"), rec.calls)
+    }
+
+    @Test
+    fun pliegue_musica_barraArrastrable_volumen_ySiguiente() {
+        val rec = Recorder()
+        val media = MediaInfo("demo.music", "Clair de lune", "Claude Debussy", null, false, 300_000, 60_000, 0L, 1f, album = "Suite bergamasque", next = "Rêverie")
+        compose.setContent {
+            CompositionLocalProvider(LocalFixedTime provides LocalDateTime.of(2026, 11, 21, 10, 5), LocalPliegueTab provides PliegueTab.MUSICA) {
+                LauncherScreen(state(LauncherStyle.PLIEGUE).copy(media = media, notificationAccess = true), rec, backdropOverride = Backdrop.None)
+            }
+        }
+        compose.onNodeWithText("A continuación : Rêverie").assertExists()
+        compose.onNodeWithText("Álbum : Suite bergamasque").assertExists()
+        // Arrastrar la barra hasta el final lleva la canción cerca del final; no cambia de pestaña.
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).performTouchInput {
+            down(centerLeft + Offset(width * 0.25f, 0f))
+            moveTo(centerLeft + Offset(width * 0.6f, 0f))
+            moveTo(centerLeft + Offset(width * 0.9f, 0f))
+            up()
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("SONANDO").assertExists()
+        val to = rec.seekedTo ?: error("No se movió la canción")
+        assert(to in 250_000L..290_000L) { "Posición $to" }
+        compose.onNode(clickLabel("Subir el volumen")).performClick()
+        compose.onNode(clickLabel("Bajar el volumen")).performClick()
+        compose.onNode(clickLabel("Siguiente")).performClick()
+        assertEquals(listOf("mediaSeek", "volume+", "volume-", "mediaNext"), rec.calls)
+    }
+
+    @Test
+    fun pliegue_widgets_anadirMoverEnsancharYQuitar() {
+        val hub = MemoryWidgets(
+            listOf(PlacedWidget(1, true, 4)),
+            listOf(WidgetSource("demo.reloj", "Reloj", null, listOf(WidgetOption("r1", "Digital", 2, 2), WidgetOption("r3", "Ciudades", 4, 2)))),
+        ) { id, modifier -> Box(modifier.semantics { contentDescription = "widget $id" }) }
+        compose.setContent {
+            CompositionLocalProvider(LocalFixedTime provides LocalDateTime.of(2026, 11, 21, 10, 5), LocalPliegueTab provides PliegueTab.WIDGETS, LocalWidgetHub provides hub) {
+                LauncherScreen(state(LauncherStyle.PLIEGUE), Recorder(), backdropOverride = Backdrop.None)
+            }
+        }
+        // Añadir: primero la app y después el widget; el de cuatro columnas va a todo el ancho.
+        compose.onNode(clickLabel("Añadir widget")).performClick()
+        compose.onNode(clickLabel("Widgets de Reloj")).performClick()
+        compose.onNodeWithText("UN WIDGET").assertExists()
+        compose.onNode(clickLabel("Poner Ciudades")).performClick()
+        compose.waitForIdle()
+        assertEquals(false, hub.choosing)
+        assertEquals(listOf(1 to true, 100 to false), hub.placed.map { it.id to it.half })
+        // El del tiempo propio.
+        compose.onNode(clickLabel("Añadir widget")).performClick()
+        compose.onNode(clickLabel("Poner el widget del tiempo")).performClick()
+        compose.waitForIdle()
+        assertEquals(WEATHER_WIDGET, hub.placed.last().id)
+        // Mantenerlo pulsado enseña los mandos.
+        compose.onNodeWithContentDescription("Widget del tiempo").performTouchInput { longClick() }
+        compose.waitForIdle()
+        assertEquals(WEATHER_WIDGET, hub.selected)
+        compose.onNode(clickLabel("Subir")).performClick()
+        compose.onNode(clickLabel("Ancho")).performClick()
+        compose.onNode(clickLabel("Estirar")).performClick()
+        assertEquals(PlacedWidget(WEATHER_WIDGET, true, 5), hub.placed[1])
+        compose.onNode(clickLabel("Quitar")).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(1, 100), hub.placed.map { it.id })
+        compose.onNode(clickLabel("Añadir widget")).assertExists()
+    }
+
+    @Test
+    fun pliegue_atras_sueltaElWidgetYVuelveAInicio() {
+        val hub = MemoryWidgets(listOf(PlacedWidget(WEATHER_WIDGET, false, 4)))
+        var back: androidx.activity.OnBackPressedDispatcher? = null
+        compose.setContent {
+            back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            CompositionLocalProvider(LocalFixedTime provides LocalDateTime.of(2026, 11, 21, 10, 5), LocalPliegueTab provides PliegueTab.WIDGETS, LocalWidgetHub provides hub) {
+                LauncherScreen(state(LauncherStyle.PLIEGUE), Recorder(), backdropOverride = Backdrop.None)
+            }
+        }
+        compose.onNodeWithContentDescription("Widget del tiempo").performTouchInput { longClick() }
+        compose.waitForIdle()
+        assertEquals(WEATHER_WIDGET, hub.selected)
+        compose.runOnIdle { back!!.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(null, hub.selected)
+        compose.onNodeWithText("TUS").assertExists()
+        compose.runOnIdle { back!!.onBackPressed() }
+        compose.waitForIdle()
+        compose.onNodeWithText("HOLA").assertExists()
+    }
+
+    @Test
+    fun pliegue_widgetDelTiempo_llevaALaPestanaTiempo() {
+        val hub = MemoryWidgets(listOf(PlacedWidget(WEATHER_WIDGET, false, 4)))
+        compose.setContent {
+            CompositionLocalProvider(LocalFixedTime provides LocalDateTime.of(2026, 11, 21, 10, 5), LocalPliegueTab provides PliegueTab.WIDGETS, LocalWidgetHub provides hub) {
+                LauncherScreen(state(LauncherStyle.PLIEGUE), Recorder(), backdropOverride = Backdrop.None)
+            }
+        }
+        compose.onNodeWithContentDescription("Widget del tiempo").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("PREVISIÓN").assertExists()
     }
 
     @Test

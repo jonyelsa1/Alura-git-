@@ -1,6 +1,50 @@
 package dev.lanzador.tablet.ui.styles
 
+import dev.lanzador.tablet.ui.common.noAbbrevDots
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.UnfoldLess
+import androidx.compose.material.icons.rounded.UnfoldMore
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.lifecycle.compose.LifecycleStartEffect
+import dev.lanzador.tablet.data.LocalWidgetHub
+import dev.lanzador.tablet.data.MemoryWidgets
+import dev.lanzador.tablet.data.PlacedWidget
+import dev.lanzador.tablet.data.WEATHER_WIDGET
+import dev.lanzador.tablet.data.WidgetHub
+import dev.lanzador.tablet.data.WidgetSource
+import androidx.compose.material.icons.automirrored.rounded.VolumeDown
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import dev.lanzador.tablet.data.DayForecast
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.offset
@@ -182,6 +226,9 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as JavaTextStyle
 import java.util.Locale
+import java.time.DayOfWeek
+import dev.lanzador.tablet.data.I18n
+import dev.lanzador.tablet.data.tr
 
 /** Color de fondo elegido (naranja salvo que se cambie en el panel de la rueda). */
 private val Orange: Color @Composable @ReadOnlyComposable get() = LocalPliegueAccent.current
@@ -194,11 +241,15 @@ private val Card = Color(0xFFFFF6EC)
 private fun m(size: TextUnit, weight: Int = 600, color: Color = Ink, spacing: TextUnit = TextUnit.Unspecified) =
     TextStyle(fontFamily = Montserrat, fontSize = size, fontWeight = FontWeight(weight), color = color, letterSpacing = spacing, lineHeight = size * 1.12f)
 
-enum class PliegueTab(val label: String, val icon: ImageVector) {
+enum class PliegueTab(private val es: String, val icon: ImageVector) {
     INICIO("Inicio", Icons.Rounded.Home),
     CALENDARIO("Calendario", Icons.Rounded.Event),
     MUSICA("Música", Icons.Rounded.LibraryMusic),
     TIEMPO("Tiempo", Icons.Rounded.Cloud),
+    WIDGETS("Widgets", Icons.Rounded.Widgets),
+    ;
+
+    val label: String get() = tr(es)
 }
 
 /** Pestaña con la que arranca el estilo (las capturas de prueba eligen otra). */
@@ -222,7 +273,54 @@ private val LocalPickMusic = staticCompositionLocalOf<() -> Unit> { {} }
 /** Abre el panel «Ajustes del tema» (la rueda de Inicio). */
 private val LocalOpenTheme = staticCompositionLocalOf<() -> Unit> { {} }
 
-private val locale: Locale get() = Locale.getDefault()
+/** Los widgets de la página de widgets (los de verdad los da MainActivity). */
+private val LocalHub = staticCompositionLocalOf<WidgetHub> { MemoryWidgets() }
+
+/** Cambia de pestaña desde dentro de una (el widget del tiempo lleva a Tiempo). */
+private val LocalOpenTab = staticCompositionLocalOf<(PliegueTab) -> Unit> { {} }
+
+/** Qué ciudad toca enseñar: con segunda ciudad se turnan cada 6 s, empezando por la primera. */
+@Stable
+class PlaceTurn(val second: Boolean, val alpha: () -> Float)
+
+private val LocalPlaceTurn = compositionLocalOf { PlaceTurn(false) { 1f } }
+
+@Composable
+private fun rememberPlaceTurn(key: Any, hasTwo: Boolean): PlaceTurn {
+    var other by remember(key, hasTwo) { mutableStateOf(false) }
+    val alpha = remember(key, hasTwo) { Animatable(1f) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(key, hasTwo, owner) {
+        if (!hasTwo) return@LaunchedEffect
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            other = false
+            alpha.snapTo(1f)
+            while (true) {
+                delay(PLACE_TURN_MS)
+                alpha.animateTo(0f, tween(260))
+                other = !other
+                alpha.animateTo(1f, tween(380))
+            }
+        }
+    }
+    return PlaceTurn(other && hasTwo) { alpha.value }
+}
+
+/** Cada cuánto se turnan las dos ciudades del tiempo. */
+const val PLACE_TURN_MS = 6_000L
+
+/** La ciudad que toca, su tiempo y si es la segunda. */
+private data class Shown(val place: WeatherPlace?, val weather: WeatherUi, val second: Boolean)
+
+private fun shown(state: HomeState, turn: PlaceTurn): Shown {
+    val second = state.settings.secondPlace
+    return if (turn.second && second != null) Shown(second, state.weather2, true) else Shown(state.place, state.weather, false)
+}
+
+private val locale: Locale get() = I18n.locale
+
+/** Descripción del tiempo en minúscula, salvo en alemán, que escribe los sustantivos con mayúscula. */
+private fun weatherText(code: Int): String = weatherDescription(code).let { if (I18n.lang == "de") it else it.lowercase(locale) }
 
 /**
  * Pliegue: el estilo de la pantalla de inicio del móvil Xiaomi del usuario,
@@ -238,16 +336,29 @@ fun PliegueHome(state: HomeState, actions: LauncherActions, nav: HomeNav, landsc
     val startTheme = LocalThemePanelOpen.current
     var theme by rememberSaveable { mutableStateOf(startTheme) }
     var pickingMusic by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(state.homePresses) { if (state.homePresses > 0) { tab = PliegueTab.INICIO; picking = null; theme = false; pickingMusic = false } }
+    val provided = LocalWidgetHub.current
+    val hub = provided ?: remember { MemoryWidgets() }
+    LaunchedEffect(state.homePresses) {
+        if (state.homePresses > 0) { tab = PliegueTab.INICIO; picking = null; theme = false; pickingMusic = false; hub.selected = null; hub.choosing = false }
+    }
+    LaunchedEffect(tab) { if (tab != PliegueTab.WIDGETS) hub.selected = null }
+    // Atrás: primero suelta el widget elegido; después vuelve a Inicio. Las capas abiertas lo atienden antes.
+    BackHandler(enabled = tab != PliegueTab.INICIO) { tab = PliegueTab.INICIO }
+    BackHandler(enabled = hub.selected != null) { hub.selected = null }
     val chooseMusic = { app: AppEntry ->
         pickingMusic = false
         actions.updateSettings { it.copy(musicApp = app.key) }
         actions.launch(app)
     }
-    val swipe = Modifier.tabSwipe(state.settings.pliegueGestures && picking == null && !theme && !pickingMusic) { step ->
+    val swipe = Modifier.tabSwipe(state.settings.pliegueGestures && picking == null && !theme && !pickingMusic && !hub.choosing) { step ->
         tab = PliegueTab.entries[(tab.ordinal + step).coerceIn(0, PliegueTab.entries.size - 1)]
     }
-    CompositionLocalProvider(LocalContentColor provides Ink, LocalPickSlot provides { picking = it }, LocalOpenTheme provides { theme = true }, LocalPickMusic provides { pickingMusic = true }) {
+    val turn = rememberPlaceTurn(tab, state.settings.secondPlace != null && (tab == PliegueTab.TIEMPO || tab == PliegueTab.WIDGETS))
+    CompositionLocalProvider(
+        LocalContentColor provides Ink, LocalPickSlot provides { picking = it }, LocalOpenTheme provides { theme = true },
+        LocalPickMusic provides { pickingMusic = true }, LocalPlaceTurn provides turn,
+        LocalHub provides hub, LocalOpenTab provides { tab = it },
+    ) {
         if (landscape) {
             DesignCanvas(1280.dp, 744.dp) {
                 Column(Modifier.fillMaxSize().then(swipe)) {
@@ -260,6 +371,7 @@ fun PliegueHome(state: HomeState, actions: LauncherActions, nav: HomeNav, landsc
                 ThemePanel(theme, state, actions, nav, landscape = true) { theme = false }
                 picking?.let { slot -> TilePicker(state, slot, landscape = true, onPick = { actions.replaceFavorite(slot, it); picking = null }, onClose = { picking = null }) }
                 if (pickingMusic) MusicPicker(state, landscape = true, onPick = chooseMusic, onClose = { pickingMusic = false })
+                if (hub.choosing) WidgetPicker(state, hub, landscape = true)
             }
         } else {
             DesignCanvas(800.dp, 1224.dp) {
@@ -274,6 +386,7 @@ fun PliegueHome(state: HomeState, actions: LauncherActions, nav: HomeNav, landsc
                 ThemePanel(theme, state, actions, nav, landscape = false) { theme = false }
                 picking?.let { slot -> TilePicker(state, slot, landscape = false, onPick = { actions.replaceFavorite(slot, it); picking = null }, onClose = { picking = null }) }
                 if (pickingMusic) MusicPicker(state, landscape = false, onPick = chooseMusic, onClose = { pickingMusic = false })
+                if (hub.choosing) WidgetPicker(state, hub, landscape = false)
             }
         }
     }
@@ -290,10 +403,11 @@ private fun Header(state: HomeState, actions: LauncherActions, nav: HomeNav, tab
     Box(modifier) {
         CurlBackground(Modifier.fillMaxSize(), extendTop = top, curlWidth = curl)
         val (l1, l2) = when (tab) {
-            PliegueTab.INICIO -> "HOLA" to greeting(now.hour).uppercase(locale)
-            PliegueTab.CALENDARIO -> "CALENDARIO" to "Y EVENTOS"
-            PliegueTab.MUSICA -> "SONANDO" to "AHORA"
-            PliegueTab.TIEMPO -> "PREVISIÓN" to "DEL TIEMPO"
+            PliegueTab.INICIO -> tr("HOLA") to greeting(now.hour).uppercase(locale)
+            PliegueTab.CALENDARIO -> tr("CALENDARIO") to tr("Y EVENTOS")
+            PliegueTab.MUSICA -> tr("SONANDO") to tr("AHORA")
+            PliegueTab.TIEMPO -> tr("PREVISIÓN") to tr("DEL TIEMPO")
+            PliegueTab.WIDGETS -> tr("TUS") to tr("WIDGETS")
         }
         val left = @Composable { m: Modifier ->
             Column(m) {
@@ -304,6 +418,7 @@ private fun Header(state: HomeState, actions: LauncherActions, nav: HomeNav, tab
                     PliegueTab.CALENDARIO -> CalendarSummary(state, actions, now, is24)
                     PliegueTab.MUSICA -> MusicSummary(state, actions)
                     PliegueTab.TIEMPO -> WeatherSummary(state, actions, nav)
+                    PliegueTab.WIDGETS -> WidgetsSummary(LocalHub.current, landscape)
                 }
             }
         }
@@ -311,7 +426,7 @@ private fun Header(state: HomeState, actions: LauncherActions, nav: HomeNav, tab
         val alarmChip = @Composable {
             if (alarm != null) {
                 Row(
-                    Modifier.clip(RoundedCornerShape(18.dp)).widgetClick(onClickLabel = "Ver alarmas", onClick = actions::openClock).padding(horizontal = 4.dp, vertical = 2.dp),
+                    Modifier.clip(RoundedCornerShape(18.dp)).widgetClick(onClickLabel = tr("Ver alarmas"), onClick = actions::openClock).padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Rounded.Alarm, null, Modifier.size(24.dp), tint = Orange)
@@ -326,7 +441,7 @@ private fun Header(state: HomeState, actions: LauncherActions, nav: HomeNav, tab
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.width(2.dp).height(32.dp).background(Color.White))
                 Spacer(Modifier.width(12.dp))
-                Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", locale)).uppercase(locale), style = m(21.sp, 400, Color.White), maxLines = 1)
+                Text(now.format(DateTimeFormatter.ofPattern(tr("EEEE, d MMMM yyyy"), locale)).uppercase(locale), style = m(21.sp, 400, Color.White), maxLines = 1)
                 if (withAlarm && alarm != null) {
                     Spacer(Modifier.width(22.dp))
                     alarmChip()
@@ -338,7 +453,7 @@ private fun Header(state: HomeState, actions: LauncherActions, nav: HomeNav, tab
             Text(
                 formatClock(now, is24).replace('0', 'O'),
                 style = TextStyle(fontFamily = Audiowide, fontSize = size, lineHeight = size * 1.0f, letterSpacing = 1.sp, color = Color.White),
-                modifier = Modifier.widgetClick(onClickLabel = "Abrir el reloj", onClick = actions::openClock),
+                modifier = Modifier.widgetClick(onClickLabel = tr("Abrir el reloj"), onClick = actions::openClock),
             )
         }
         if (landscape) {
@@ -447,17 +562,17 @@ private fun Avatar(path: String?, size: Dp) {
 @Composable
 private fun Profile(state: HomeState, nav: HomeNav, avatar: Dp) {
     val s = state.settings
-    val place = s.weatherPlace
+    val place = state.place
     Row(
-        Modifier.clip(RoundedCornerShape(avatar)).widgetClick(onClickLabel = "Editar tu perfil", onClick = nav.openSettings).padding(end = 12.dp),
+        Modifier.clip(RoundedCornerShape(avatar)).widgetClick(onClickLabel = tr("Editar tu perfil"), onClick = nav.openSettings).padding(end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(s.userPhoto, avatar)
         Spacer(Modifier.width(22.dp))
         Column {
-            Text(s.userName.ifBlank { "Tu nombre" }, style = m(38.sp, 800, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(s.userName.ifBlank { tr("Tu nombre") }, style = m(38.sp, 800, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(place?.name ?: "Elige tu ciudad", style = m(20.sp, 700, Color.White), maxLines = 1)
+                Text(place?.name ?: tr("Elige tu ciudad"), style = m(20.sp, 700, Color.White), maxLines = 1)
                 (state.weather as? WeatherUi.Ready)?.data?.let { MiniWeather(it, Color.White, 20.sp) }
             }
             val second = s.secondPlace
@@ -508,8 +623,8 @@ private fun SecondPlaceLine(place: WeatherPlace, weather: WeatherUi) {
 private fun dayOf(e: CalendarEvent): LocalDate = Instant.ofEpochMilli(e.begin).atZone(zone).toLocalDate()
 
 private fun dayLabel(e: CalendarEvent, today: LocalDate): String = when (dayOf(e)) {
-    today -> "Hoy"
-    today.plusDays(1) -> "Mañana"
+    today -> tr("Hoy")
+    today.plusDays(1) -> tr("Mañana")
     else -> dayOf(e).format(DateTimeFormatter.ofPattern("EEEE d", locale)).replaceFirstChar { it.titlecase(locale) }
 }
 
@@ -521,17 +636,17 @@ private fun CalendarSummary(state: HomeState, actions: LauncherActions, now: Loc
             Icon(Icons.Rounded.EventAvailable, null, Modifier.size(46.dp), tint = Color.White)
             Spacer(Modifier.width(16.dp))
             Column {
-                Text("Hoy es", style = m(20.sp, 800, Color.White))
-                Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", locale)).replace(".", "").replaceFirstChar { it.titlecase(locale) }, style = m(19.sp, 500, Color.White))
+                Text(tr("Hoy es"), style = m(20.sp, 800, Color.White))
+                Text(now.format(DateTimeFormatter.ofPattern(tr("EEEE, d MMM yyyy"), locale)).noAbbrevDots().replaceFirstChar { it.titlecase(locale) }, style = m(19.sp, 500, Color.White))
             }
         }
         Spacer(Modifier.height(8.dp))
         val first = state.todayEvents.firstOrNull() ?: state.tomorrowEvent
         when {
-            state.calendar is CalendarUi.NoPermission -> Text("Permite el calendario para ver aquí tu primer evento.", style = m(17.sp, 600, Gray))
-            first == null -> Text("Nada en el calendario hoy ni mañana.", style = m(17.sp, 600, Gray))
-            else -> Column(Modifier.widgetClick(onClickLabel = "Abrir el evento") { actions.openCalendar(first) }) {
-                Text("Primer evento", style = m(15.sp, 500, Color.White))
+            state.calendar is CalendarUi.NoPermission -> Text(tr("Permite el calendario para ver aquí tu primer evento."), style = m(17.sp, 600, Gray))
+            first == null -> Text(tr("Nada en el calendario hoy ni mañana."), style = m(17.sp, 600, Gray))
+            else -> Column(Modifier.widgetClick(onClickLabel = tr("Abrir el evento")) { actions.openCalendar(first) }) {
+                Text(tr("Primer evento"), style = m(15.sp, 500, Color.White))
                 Text(first.title, style = m(25.sp, 800, Orange), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -555,21 +670,23 @@ private fun MusicSummary(state: HomeState, actions: LauncherActions) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Headphones, null, Modifier.size(32.dp), tint = Orange)
-            Text(" : " + (media?.title ?: "Nada sonando"), style = m(28.sp, 800, Orange), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(" : " + (media?.title ?: tr("Nada sonando")), style = m(28.sp, 800, Orange), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.height(8.dp))
         when {
             media != null -> {
-                Text("Artista : " + media.artist.ifBlank { "—" }, style = m(18.sp, 500, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (app != null) Text("App : $app", style = m(18.sp, 500, Color.White), maxLines = 1)
+                Text(tr("Artista") + " : " + media.artist.ifBlank { "—" }, style = m(18.sp, 500, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (media.album.isNotBlank()) Text(tr("Álbum") + " : " + media.album, style = m(18.sp, 500, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                else if (app != null) Text(tr("App") + " : $app", style = m(18.sp, 500, Color.White), maxLines = 1)
+                if (media.next.isNotBlank()) Text(tr("A continuación") + " : " + media.next, style = m(17.sp, 400, Gray), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            state.mediaSupported && !state.notificationAccess -> Text("Activa el acceso a notificaciones para ver qué suena.", style = m(17.sp, 500, Gray))
-            state.mediaSupported -> Text("Pon música en cualquier app y saldrá aquí.", style = m(17.sp, 500, Gray))
+            state.mediaSupported && !state.notificationAccess -> Text(tr("Activa el acceso a notificaciones para ver qué suena."), style = m(17.sp, 500, Gray))
+            state.mediaSupported -> Text(tr("Pon música en cualquier app y saldrá aquí."), style = m(17.sp, 500, Gray))
             else -> {
                 val music = state.musicApp
                 val pickMusic = LocalPickMusic.current
                 Text(
-                    "Toca el disco para abrir " + (music?.label ?: "tu app de música") + ".", style = m(17.sp, 500, Gray),
+                    tr("Toca el disco para abrir %s.", music?.label ?: tr("tu app de música")), style = m(17.sp, 500, Gray),
                     modifier = Modifier.widgetClick { if (music != null) actions.launch(music) else pickMusic() },
                 )
             }
@@ -579,29 +696,43 @@ private fun MusicSummary(state: HomeState, actions: LauncherActions) {
 
 @Composable
 private fun WeatherSummary(state: HomeState, actions: LauncherActions, nav: HomeNav) {
-    when (val w = state.weather) {
-        is WeatherUi.Ready -> Column(Modifier.widgetClick(onClickLabel = "Actualizar el tiempo", onClick = actions::refreshWeather)) {
-            val d = w.data
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(weatherIcon(d.code, d.isDay), null, Modifier.size(64.dp), tint = Color.White)
-                Spacer(Modifier.width(16.dp))
-                Text("${d.temperature}°", style = m(60.sp, 300, Color.White))
-                Spacer(Modifier.width(20.dp))
-                Column {
-                    Text("${d.max}° / ${d.min}°" + (d.feelsLike?.let { " · Sensación ${it}°" } ?: ""), style = m(18.sp, 600, Color.White))
-                    Text(weatherDescription(d.code).lowercase(locale) + " · ${d.place}", style = m(17.sp, 500, Gray), maxLines = 1)
+    val turn = LocalPlaceTurn.current
+    val (place, w, isSecond) = shown(state, turn)
+    val is24 = is24Hour()
+    val localTime = if (isSecond) timeIn(w) else null
+    Box(Modifier.graphicsLayer { alpha = turn.alpha() }) {
+        when (w) {
+            is WeatherUi.Ready -> Column(Modifier.widgetClick(onClickLabel = tr("Actualizar el tiempo"), onClick = actions::refreshWeather)) {
+                val d = w.data
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(weatherIcon(d.code, d.isDay), null, Modifier.size(64.dp), tint = Color.White)
+                    Spacer(Modifier.width(16.dp))
+                    Text("${d.temperature}°", style = m(60.sp, 300, Color.White))
+                    Spacer(Modifier.width(20.dp))
+                    Column {
+                        Text("${d.max}° / ${d.min}°" + (d.feelsLike?.let { " · " + tr("Sensación") + " ${it}°" } ?: ""), style = m(18.sp, 600, Color.White))
+                        Text(weatherText(d.code), style = m(17.sp, 500, Gray), maxLines = 1)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (state.autoPlace && !isSecond) Icon(Icons.Rounded.MyLocation, tr("Ubicación de la tablet"), Modifier.size(16.dp).padding(end = 2.dp), tint = Orange)
+                            Text(place?.name ?: d.place, style = m(17.sp, 700, Orange), maxLines = 1)
+                            if (localTime != null) Text(" · " + formatClock(localTime, is24), style = m(17.sp, 700, Color.White), maxLines = 1)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(30.dp)) {
+                    d.humidity?.let { Stat(Icons.Rounded.Opacity, "$it %", tr("Humedad")) }
+                    d.windKmh?.let { Stat(Icons.Rounded.Waves, "$it km/h", tr("Viento")) }
+                    d.feelsLike?.let { Stat(Icons.Rounded.DeviceThermostat, "$it°", tr("Sensación")) }
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(30.dp)) {
-                d.humidity?.let { Stat(Icons.Rounded.Opacity, "$it %", "Humedad") }
-                d.windKmh?.let { Stat(Icons.Rounded.Waves, "$it km/h", "Viento") }
-                d.feelsLike?.let { Stat(Icons.Rounded.DeviceThermostat, "$it°", "Sensación") }
-            }
+            WeatherUi.NotSet -> Text(tr("Toca para elegir tu ciudad"), style = m(22.sp, 600, Color.White), modifier = Modifier.widgetClick(onClick = nav.openSettings))
+            is WeatherUi.Loading -> Text(if (w.place.isBlank()) tr("Buscando dónde estás…") else tr("Cargando el tiempo de %s…", w.place), style = m(22.sp, 600, Color.White))
+            is WeatherUi.Error -> Text(
+                if (w.noLocation) tr("No encuentro tu ubicación · toca para reintentar") else tr("Sin datos de %s · toca para reintentar", w.place),
+                style = m(20.sp, 600, Color.White), modifier = Modifier.widgetClick(onClick = actions::refreshWeather),
+            )
         }
-        WeatherUi.NotSet -> Text("Toca para elegir tu ciudad", style = m(22.sp, 600, Color.White), modifier = Modifier.widgetClick(onClick = nav.openSettings))
-        is WeatherUi.Loading -> Text("Cargando el tiempo de ${w.place}…", style = m(22.sp, 600, Color.White))
-        is WeatherUi.Error -> Text("Sin datos de ${w.place} · toca para reintentar", style = m(20.sp, 600, Color.White), modifier = Modifier.widgetClick(onClick = actions::refreshWeather))
     }
 }
 
@@ -646,6 +777,7 @@ private fun TabContent(state: HomeState, actions: LauncherActions, nav: HomeNav,
         PliegueTab.CALENDARIO -> Calendario(state, actions, landscape)
         PliegueTab.MUSICA -> Musica(state, actions, landscape)
         PliegueTab.TIEMPO -> Tiempo(state, actions, nav, landscape)
+        PliegueTab.WIDGETS -> WidgetsPage(state, LocalHub.current, landscape)
     }
 }
 
@@ -664,8 +796,8 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: 
 @Composable
 private fun Gear(nav: HomeNav) {
     val open = LocalOpenTheme.current
-    Box(Modifier.size(52.dp).clip(CircleShape).widgetClick(onClickLabel = "Ajustes del tema", onClick = open), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.Settings, "Ajustes del tema", Modifier.size(34.dp), tint = Ink)
+    Box(Modifier.size(52.dp).clip(CircleShape).widgetClick(onClickLabel = tr("Ajustes del tema"), onClick = open), contentAlignment = Alignment.Center) {
+        Icon(Icons.Rounded.Settings, tr("Ajustes del tema"), Modifier.size(34.dp), tint = Ink)
     }
 }
 
@@ -707,8 +839,8 @@ private fun ThemePanel(open: Boolean, state: HomeState, actions: LauncherActions
         val circle = if (landscape) 58.dp else 78.dp
         val panelMod = if (landscape) Modifier.width(470.dp).fillMaxHeight() else Modifier.width(500.dp)
         val close = @Composable { mod: Modifier ->
-            Box(mod.size(64.dp).clip(CircleShape).widgetClick(onClickLabel = "Cerrar", onClick = onClose), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Close, "Cerrar", Modifier.size(40.dp), tint = Ink)
+            Box(mod.size(64.dp).clip(CircleShape).widgetClick(onClickLabel = tr("Cerrar"), onClick = onClose), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Close, tr("Cerrar"), Modifier.size(40.dp), tint = Ink)
             }
         }
         Row {
@@ -719,7 +851,7 @@ private fun ThemePanel(open: Boolean, state: HomeState, actions: LauncherActions
                     .padding(start = 26.dp, end = 30.dp, top = if (landscape) 22.dp else 48.dp, bottom = 26.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("AJUSTES DEL TEMA", style = m(if (landscape) 30.sp else 36.sp, 800, Color.Black), maxLines = 1, modifier = Modifier.verticalText())
+                    Text(tr("AJUSTES DEL TEMA"), style = m(if (landscape) 30.sp else 36.sp, 800, Color.Black), maxLines = 1, modifier = Modifier.verticalText())
                     Spacer(Modifier.weight(1f))
                     Column(verticalArrangement = Arrangement.spacedBy(if (landscape) 14.dp else 22.dp)) {
                         PliegueColors.chunked(2).forEach { row ->
@@ -729,8 +861,8 @@ private fun ThemePanel(open: Boolean, state: HomeState, actions: LauncherActions
                                     Box(
                                         Modifier.size(circle).clip(CircleShape)
                                             .then(if (chosen) Modifier.background(color) else Modifier.border(4.dp, color, CircleShape))
-                                            .widgetClick(onClickLabel = "Fondo $name") { actions.updateSettings { it.copy(pliegueColor = color.toArgb()) } }
-                                            .semantics { contentDescription = name; selected = chosen },
+                                            .widgetClick(onClickLabel = tr("Fondo %s", tr(name))) { actions.updateSettings { it.copy(pliegueColor = color.toArgb()) } }
+                                            .semantics { contentDescription = tr(name); selected = chosen },
                                     )
                                 }
                             }
@@ -740,19 +872,21 @@ private fun ThemePanel(open: Boolean, state: HomeState, actions: LauncherActions
                 }
                 Spacer(Modifier.height(if (landscape) 18.dp else 34.dp))
                 ThemeSwitch(
-                    if (s.fullScreen) "Barra apagada" else "Barra encendida",
-                    if (s.fullScreen) "Toca para activar" else "Toca para quitar",
+                    if (s.fullScreen) tr("Barra apagada") else tr("Barra encendida"),
+                    if (s.fullScreen) tr("Toca para activar") else tr("Toca para quitar"),
                     checked = !s.fullScreen, accent = accent,
                 ) { actions.updateSettings { it.copy(fullScreen = !it.fullScreen) } }
                 ThemeSwitch(
-                    if (s.pliegueGestures) "Gestos encendidos" else "Gestos apagados",
-                    if (s.pliegueGestures) "Toca para quitar" else "Toca para activar",
+                    if (s.pliegueGestures) tr("Gestos encendidos") else tr("Gestos apagados"),
+                    if (s.pliegueGestures) tr("Toca para quitar") else tr("Toca para activar"),
                     checked = s.pliegueGestures, accent = accent,
                 ) { actions.updateSettings { it.copy(pliegueGestures = !it.pliegueGestures) } }
+                Spacer(Modifier.height(if (landscape) 8.dp else 22.dp))
+                LanguagePicker(s.language, accent, actions)
                 Spacer(Modifier.height(if (landscape) 14.dp else 26.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PanelButton("Otro estilo", Modifier.weight(1f)) { onClose(); nav.openStylePicker() }
-                    PanelButton("Más ajustes", Modifier.weight(1f)) { onClose(); nav.openSettings() }
+                    PanelButton(tr("Otro estilo"), Modifier.weight(1f)) { onClose(); nav.openStylePicker() }
+                    PanelButton(tr("Más ajustes"), Modifier.weight(1f)) { onClose(); nav.openSettings() }
                 }
             }
             // En vertical, a la derecha del panel queda la cabecera negra: la X va dentro, arriba.
@@ -766,6 +900,76 @@ private fun ThemePanel(open: Boolean, state: HomeState, actions: LauncherActions
 }
 
 private val PanelBg = Color(0xFFFAF5FB)
+
+/** Los siete idiomas del móvil, con su bandera. */
+@Composable
+private fun LanguagePicker(setting: String?, accent: Color, actions: LauncherActions) {
+    val current = I18n.lang
+    Column {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(tr("IDIOMA"), style = m(19.sp, 800, Color.Black))
+            Spacer(Modifier.width(10.dp))
+            Text(I18n.LANGUAGES.firstOrNull { it.first == current }?.second.orEmpty(), style = m(16.sp, 500, Color(0xFF8A8A8A)))
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            I18n.LANGUAGES.forEach { (code, name) ->
+                val chosen = code == current
+                val shape = RoundedCornerShape(12.dp)
+                Box(
+                    Modifier.size(52.dp).clip(shape).then(if (chosen) Modifier.border(3.dp, accent, shape) else Modifier)
+                        .widgetClick(onClickLabel = name) { actions.updateSettings { it.copy(language = code) } }
+                        .semantics { contentDescription = name; selected = chosen },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val flagShape = RoundedCornerShape(5.dp)
+                    Canvas(Modifier.size(36.dp, 26.dp).clip(flagShape).border(0.5.dp, Color(0x22000000), flagShape)) { flag(code) }
+                }
+            }
+        }
+    }
+}
+
+/** Banderas dibujadas, las mismas que en el móvil. */
+private fun DrawScope.flag(code: String) {
+    val w = size.width
+    val h = size.height
+    fun vertical(c: List<Color>, f: List<Float> = List(c.size) { 1f / c.size }) {
+        var x = 0f
+        c.forEachIndexed { i, k -> drawRect(k, Offset(x, 0f), Size(w * f[i] + 1, h)); x += w * f[i] }
+    }
+    fun horizontal(c: List<Color>, f: List<Float> = List(c.size) { 1f / c.size }) {
+        var y = 0f
+        c.forEachIndexed { i, k -> drawRect(k, Offset(0f, y), Size(w, h * f[i] + 1)); y += h * f[i] }
+    }
+    val red = Color(0xFFD5202A)
+    when (code) {
+        "en" -> {
+            drawRect(Color(0xFF1B2F78))
+            for ((g, c) in listOf(.20f to Color.White, .08f to red)) {
+                drawLine(c, Offset(0f, 0f), Offset(w, h), w * g); drawLine(c, Offset(w, 0f), Offset(0f, h), w * g)
+            }
+            for ((g, c) in listOf(.34f to Color.White, .19f to red)) {
+                drawLine(c, Offset(w / 2, 0f), Offset(w / 2, h), w * g); drawLine(c, Offset(0f, h / 2), Offset(w, h / 2), w * g)
+            }
+        }
+        "id" -> horizontal(listOf(red, Color.White))
+        "es" -> {
+            horizontal(listOf(Color(0xFFC60B1E), Color(0xFFFFC400), Color(0xFFC60B1E)), listOf(.25f, .5f, .25f))
+            drawRoundRect(Color(0xFFAD1519), Offset(w * .24f, h * .38f), Size(w * .17f, h * .25f), CornerRadius(w * .05f))
+            drawRect(Color(0xFFF1D9A0), Offset(w * .295f, h * .44f), Size(w * .06f, h * .11f))
+        }
+        "pt" -> {
+            vertical(listOf(Color(0xFF0B6B2E), red), listOf(.4f, .6f))
+            drawCircle(Color(0xFFFFD21F), w * .19f, Offset(w * .4f, h / 2))
+            drawCircle(Color.White, w * .1f, Offset(w * .4f, h / 2))
+            drawCircle(red, w * .06f, Offset(w * .4f, h / 2))
+        }
+        "it" -> vertical(listOf(Color(0xFF0B8F45), Color.White, Color(0xFFCE2B37)))
+        "fr" -> vertical(listOf(Color(0xFF1B3A93), Color.White, Color(0xFFE1323C)))
+        "de" -> horizontal(listOf(Color(0xFF111111), red, Color(0xFFFFCE00)))
+    }
+}
 
 @Composable
 private fun ThemeSwitch(title: String, hint: String, checked: Boolean, accent: Color, onToggle: () -> Unit) {
@@ -825,21 +1029,21 @@ private fun Inicio(state: HomeState, actions: LauncherActions, nav: HomeNav, lan
 private fun DeviceInfoPanel(state: HomeState, actions: LauncherActions, modifier: Modifier, trailing: (@Composable () -> Unit)? = null) {
     val i = state.deviceInfo
     Column(modifier) {
-        SectionTitle("Info de la tablet", trailing = trailing)
+        SectionTitle(tr("Info de la tablet"), trailing = trailing)
         Spacer(Modifier.height(12.dp))
         val about = { actions.openSystemPage(SystemPage.DEVICE_INFO) }
-        InfoLine(Icons.Rounded.TabletAndroid, "Modelo", i.model.ifBlank { "—" }, about)
-        InfoLine(Icons.Rounded.Android, "Versión de Android", i.android.ifBlank { "—" }, about)
+        InfoLine(Icons.Rounded.TabletAndroid, tr("Modelo"), i.model.ifBlank { "—" }, about)
+        InfoLine(Icons.Rounded.Android, tr("Versión de Android"), i.android.ifBlank { "—" }, about)
         InfoLine(Icons.Rounded.Memory, "CPU", i.cpu.ifBlank { "—" }, about)
         InfoLine(Icons.Rounded.DeveloperBoard, "RAM", if (i.ramTotalGb > 0) "%.2fGB / %.2fGB".format(locale, i.ramUsedGb, i.ramTotalGb) else "—") { actions.openSystemPage(SystemPage.APPS) }
-        InfoLine(Icons.Rounded.Storage, "Almacenamiento", if (i.storageTotalGb > 0) "%.0fGB / %.0fGB".format(locale, i.storageUsedGb, i.storageTotalGb) else "—") { actions.openSystemPage(SystemPage.STORAGE) }
-        InfoLine(Icons.Rounded.BatteryStd, "Batería", state.battery?.let { "${it.level}%" + if (it.charging) " · cargando" else "" } ?: "—") { actions.quick(QuickAction.BATTERY) }
+        InfoLine(Icons.Rounded.Storage, tr("Almacenamiento"), if (i.storageTotalGb > 0) "%.0fGB / %.0fGB".format(locale, i.storageUsedGb, i.storageTotalGb) else "—") { actions.openSystemPage(SystemPage.STORAGE) }
+        InfoLine(Icons.Rounded.BatteryStd, tr("Batería"), state.battery?.let { "${it.level}%" + if (it.charging) " · " + tr("cargando") else "" } ?: "—") { actions.quick(QuickAction.BATTERY) }
     }
 }
 
 @Composable
 private fun InfoLine(icon: ImageVector, label: String, value: String, onClick: (() -> Unit)? = null) {
-    Column(if (onClick != null) Modifier.widgetClick(onClickLabel = "Abrir $label en Ajustes", onClick = onClick) else Modifier) {
+    Column(if (onClick != null) Modifier.widgetClick(onClickLabel = tr("Abrir %s en Ajustes", label), onClick = onClick) else Modifier) {
         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, Modifier.size(22.dp), tint = Ink)
             Spacer(Modifier.width(14.dp))
@@ -863,7 +1067,7 @@ private fun Tiles(state: HomeState, actions: LauncherActions, nav: HomeNav, tile
                     val app = apps.getOrNull(i)
                     when {
                         i == TILES - 1 -> Box(
-                            Modifier.size(tile).clip(shape).background(Black).widgetClick(onClickLabel = "Todas las apps") { nav.openDrawer(false, null) },
+                            Modifier.size(tile).clip(shape).background(Black).widgetClick(onClickLabel = tr("Todas las apps")) { nav.openDrawer(false, null) },
                             contentAlignment = Alignment.Center,
                         ) { FourSquares(tile * 0.42f) }
                         app != null -> AppTarget(app, state, actions, shape = shape, menu = TileMenuContext(AppListKind.FAVORITES, i, state.favorites.size, onReplace = { pick(i) })) {
@@ -876,7 +1080,7 @@ private fun Tiles(state: HomeState, actions: LauncherActions, nav: HomeNav, tile
                             }
                         }
                         else -> Box(
-                            Modifier.size(tile).clip(shape).background(Black.copy(alpha = 0.25f)).widgetClick(onClickLabel = "Elegir app para este cuadro") { pick(i) },
+                            Modifier.size(tile).clip(shape).background(Black.copy(alpha = 0.25f)).widgetClick(onClickLabel = tr("Elegir app para este cuadro")) { pick(i) },
                             contentAlignment = Alignment.Center,
                         ) { Text("+", style = m(36.sp, 400, Color.White)) }
                     }
@@ -894,7 +1098,7 @@ private const val TILES = 12
 private fun TilePicker(state: HomeState, slot: Int, landscape: Boolean, onPick: (AppEntry) -> Unit, onClose: () -> Unit) {
     val current = state.favorites.getOrNull(slot)
     AppPicker(
-        state, "ELIGE", "UNA APP", "Cuadro ${slot + 1}" + (current?.let { " · ahora: ${it.label}" } ?: " · vacío"),
+        state, tr("ELIGE"), tr("UNA APP"), tr("Cuadro %s", slot + 1) + " · " + (current?.let { tr("ahora: %s", it.label) } ?: tr("vacío")),
         current, landscape, onPick, onClose,
     )
 }
@@ -904,7 +1108,7 @@ private fun TilePicker(state: HomeState, slot: Int, landscape: Boolean, onPick: 
 private fun MusicPicker(state: HomeState, landscape: Boolean, onPick: (AppEntry) -> Unit, onClose: () -> Unit) {
     val current = state.musicApp
     AppPicker(
-        state, "TU APP", "DE MÚSICA", "Se abre al tocar el disco" + (current?.let { " · ahora: ${it.label}" } ?: ""),
+        state, tr("TU APP"), tr("DE MÚSICA"), tr("Se abre al tocar el disco") + (current?.let { " · " + tr("ahora: %s", it.label) } ?: ""),
         current, landscape, onPick, onClose,
     )
 }
@@ -933,8 +1137,8 @@ private fun AppPicker(
                     Spacer(Modifier.height(8.dp))
                     Text(subtitle, style = m(16.sp, 500, Gray))
                 }
-                Box(Modifier.size(52.dp).clip(CircleShape).widgetClick(onClickLabel = "Cerrar", onClick = onClose), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Close, "Cerrar", Modifier.size(30.dp), tint = Color.White)
+                Box(Modifier.size(52.dp).clip(CircleShape).widgetClick(onClickLabel = tr("Cerrar"), onClick = onClose), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Close, tr("Cerrar"), Modifier.size(30.dp), tint = Color.White)
                 }
             }
             Spacer(Modifier.height(18.dp))
@@ -945,7 +1149,7 @@ private fun AppPicker(
                 Icon(Icons.Rounded.Search, null, Modifier.size(24.dp), tint = Orange)
                 Spacer(Modifier.width(12.dp))
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text("Buscar en ${state.apps.size} apps", style = m(18.sp, 500, Gray))
+                    if (query.isEmpty()) Text(tr("Buscar en %s apps", state.apps.size), style = m(18.sp, 500, Gray))
                     BasicTextField(
                         query, { query = it }, singleLine = true, textStyle = m(18.sp, 600, Color.White),
                         cursorBrush = SolidColor(Orange), modifier = Modifier.fillMaxWidth(),
@@ -957,7 +1161,7 @@ private fun AppPicker(
                 items(apps, key = { it.key }) { app ->
                     val chosen = app.key == current?.key
                     Column(
-                        Modifier.clip(RoundedCornerShape(18.dp)).widgetClick(onClickLabel = "Poner ${app.label}") { onPick(app) }.padding(vertical = 6.dp),
+                        Modifier.clip(RoundedCornerShape(18.dp)).widgetClick(onClickLabel = tr("Poner %s", app.label)) { onPick(app) }.padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(
@@ -1021,8 +1225,8 @@ private fun Calendario(state: HomeState, actions: LauncherActions, landscape: Bo
     val prev = eventDays.lastOrNull { it < (selected ?: today) }
     val next = eventDays.firstOrNull { if (selected == null) it >= today else it > selected }
     val steps = @Composable {
-        ArrowButton(Icons.Rounded.ChevronLeft, "Día anterior con eventos", prev != null) { prev?.let(goTo) }
-        ArrowButton(Icons.Rounded.ChevronRight, "Siguiente día con eventos", next != null) { next?.let(goTo) }
+        ArrowButton(Icons.Rounded.ChevronLeft, tr("Día anterior con eventos"), prev != null) { prev?.let(goTo) }
+        ArrowButton(Icons.Rounded.ChevronRight, tr("Siguiente día con eventos"), next != null) { next?.let(goTo) }
     }
     val events = @Composable { mod: Modifier ->
         if (selected != null && state.calendar is CalendarUi.Ready) {
@@ -1074,19 +1278,19 @@ private fun MonthGrid(
     val offset = first.dayOfWeek.value - 1
     val start = first.minusDays(offset.toLong())
     val weeks = (offset + shown.lengthOfMonth() + 6) / 7
-    val dayName = remember(locale) { DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", locale) }
+    val dayName = remember(locale) { DateTimeFormatter.ofPattern(tr("EEEE d 'de' MMMM"), locale) }
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 (first.month.getDisplayName(JavaTextStyle.FULL_STANDALONE, locale) + " " + shown.year).uppercase(locale), style = m(21.sp, 800),
-                modifier = Modifier.weight(1f).widgetClick(onClickLabel = "Abrir el calendario") { actions.openCalendarAt(first.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()) },
+                modifier = Modifier.weight(1f).widgetClick(onClickLabel = tr("Abrir el calendario")) { actions.openCalendarAt(first.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()) },
             )
-            ArrowButton(Icons.Rounded.ChevronLeft, "Mes anterior", onPrevMonth != null) { onPrevMonth?.invoke() }
-            ArrowButton(Icons.Rounded.ChevronRight, "Mes siguiente", onNextMonth != null) { onNextMonth?.invoke() }
+            ArrowButton(Icons.Rounded.ChevronLeft, tr("Mes anterior"), onPrevMonth != null) { onPrevMonth?.invoke() }
+            ArrowButton(Icons.Rounded.ChevronRight, tr("Mes siguiente"), onNextMonth != null) { onNextMonth?.invoke() }
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Black).padding(vertical = 6.dp)) {
-            listOf("LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM").forEach {
+            DayOfWeek.entries.map { d -> d.getDisplayName(JavaTextStyle.SHORT_STANDALONE, locale).noAbbrevDots().uppercase(locale) }.forEach {
                 Text(it, style = m(13.sp, 700, Color.White), textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
             }
         }
@@ -1107,7 +1311,7 @@ private fun MonthGrid(
                                 Box(
                                     Modifier.size(rowHeight - 4.dp).clip(shape).background(if (isToday) Black else Color.Transparent)
                                         .then(if (isSelected && !isToday) Modifier.border(2.5.dp, Ink, shape) else if (isSelected) Modifier.border(2.5.dp, Color.White, shape) else Modifier)
-                                        .widgetClick(onClickLabel = "Ver " + day.format(dayName)) { onSelect(day) },
+                                        .widgetClick(onClickLabel = tr("Ver %s", day.format(dayName))) { onSelect(day) },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
@@ -1136,13 +1340,13 @@ private fun NextEvents(state: HomeState, actions: LauncherActions, today: LocalD
     val is24 = is24Hour()
     val nowMillis = rememberNow().atZone(zone).toInstant().toEpochMilli()
     Column(modifier) {
-        SectionTitle("Próximos eventos", trailing = { Row { steps() } })
+        SectionTitle(tr("Próximos eventos"), trailing = { Row { steps() } })
         Spacer(Modifier.height(12.dp))
         when (state.calendar) {
             CalendarUi.NoPermission -> {
-                Text("Tus próximos eventos aparecerán aquí.", style = m(18.sp, 600))
+                Text(tr("Tus próximos eventos aparecerán aquí."), style = m(18.sp, 600))
                 Spacer(Modifier.height(14.dp))
-                BlackButton("Permitir calendario") { actions.request(Permission.CALENDAR) }
+                BlackButton(tr("Permitir calendario")) { actions.request(Permission.CALENDAR) }
             }
             is CalendarUi.Ready -> {
                 val cal = state.calendar
@@ -1154,7 +1358,7 @@ private fun NextEvents(state: HomeState, actions: LauncherActions, today: LocalD
                         cal.days.values.flatten().distinctBy { it.id to it.begin }.filter { it.end > nowMillis }.sortedBy { it.begin }.take(max)
                     }
                 }
-                if (events.isEmpty()) Text(if (cal.days.isEmpty()) "Nada en el calendario hoy ni mañana." else "No hay eventos próximos.", style = m(18.sp, 600))
+                if (events.isEmpty()) Text(if (cal.days.isEmpty()) tr("Nada en el calendario hoy ni mañana.") else tr("No hay eventos próximos."), style = m(18.sp, 600))
                 events.forEach { e -> EventCard(e, dayLabel(e, today) + " · " + eventTime(e, is24)) { actions.openCalendar(e) } }
             }
         }
@@ -1166,31 +1370,31 @@ private fun NextEvents(state: HomeState, actions: LauncherActions, today: LocalD
 private fun DayEvents(day: LocalDate, events: List<CalendarEvent>, today: LocalDate, actions: LauncherActions, modifier: Modifier, steps: @Composable () -> Unit, onBack: () -> Unit) {
     val is24 = is24Hour()
     val title = when (day) {
-        today -> "Hoy"
-        today.plusDays(1) -> "Mañana"
-        today.minusDays(1) -> "Ayer"
-        else -> day.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", locale))
+        today -> tr("Hoy")
+        today.plusDays(1) -> tr("Mañana")
+        today.minusDays(1) -> tr("Ayer")
+        else -> day.format(DateTimeFormatter.ofPattern(tr("EEEE d 'de' MMMM"), locale))
     }
     val openDay = { actions.openCalendarAt(day.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()) }
     Column(modifier) {
         SectionTitle(title, trailing = {
             steps()
-            Box(Modifier.size(44.dp).clip(CircleShape).widgetClick(onClickLabel = "Volver a próximos eventos", onClick = onBack), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Close, "Volver a próximos eventos", Modifier.size(26.dp), tint = Ink)
+            Box(Modifier.size(44.dp).clip(CircleShape).widgetClick(onClickLabel = tr("Volver a próximos eventos"), onClick = onBack), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Close, tr("Volver a próximos eventos"), Modifier.size(26.dp), tint = Ink)
             }
         })
         Spacer(Modifier.height(12.dp))
         if (events.isEmpty()) {
-            Text("Nada en el calendario ese día.", style = m(18.sp, 600))
+            Text(tr("Nada en el calendario ese día."), style = m(18.sp, 600))
             Spacer(Modifier.height(14.dp))
-            BlackButton("Abrir en Calendario", openDay)
+            BlackButton(tr("Abrir en Calendario"), openDay)
         } else {
             // Caben tres tarjetas; si hay más, dos y una línea para ver el resto en Calendario.
             val shown = if (events.size > 3) events.take(2) else events
             shown.forEach { e -> EventCard(e, timeRange(e, is24), day) { actions.openCalendar(e) } }
             if (events.size > 3) {
                 Text(
-                    "y ${events.size - 2} más · Abrir en Calendario", style = m(17.sp, 700),
+                    tr("y %s más · Abrir en Calendario", events.size - 2), style = m(17.sp, 700),
                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).widgetClick(onClick = openDay).padding(vertical = 8.dp, horizontal = 4.dp),
                 )
             }
@@ -1199,7 +1403,7 @@ private fun DayEvents(day: LocalDate, events: List<CalendarEvent>, today: LocalD
 }
 
 private fun timeRange(e: CalendarEvent, is24: Boolean): String =
-    if (e.allDay) "Todo el día" else formatTimeOf(e.begin, is24) + " – " + formatTimeOf(e.end, is24)
+    if (e.allDay) tr("Todo el día") else formatTimeOf(e.begin, is24) + " – " + formatTimeOf(e.end, is24)
 
 @Composable
 private fun EventCard(e: CalendarEvent, sub: String, day: LocalDate = dayOf(e), onClick: () -> Unit) {
@@ -1209,7 +1413,7 @@ private fun EventCard(e: CalendarEvent, sub: String, day: LocalDate = dayOf(e), 
     ) {
         Column(Modifier.width(84.dp).fillMaxHeight().background(Black), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text("${day.dayOfMonth}", style = m(26.sp, 800, Color.White))
-            Text(day.month.getDisplayName(JavaTextStyle.SHORT, locale).replace(".", "").uppercase(locale), style = m(13.sp, 600, Color.White))
+            Text(day.month.getDisplayName(JavaTextStyle.SHORT, locale).noAbbrevDots().uppercase(locale), style = m(13.sp, 600, Color.White))
         }
         Box(Modifier.padding(start = 16.dp).size(8.dp).clip(CircleShape).background(Orange))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -1239,49 +1443,62 @@ private fun Musica(state: HomeState, actions: LauncherActions, landscape: Boolea
         }
     }
     val disc = @Composable { size: Dp ->
-        Box(Modifier.widgetClick(onClickLabel = "Abrir la app de música", onClick = openApp)) { Vinyl(media, size) }
+        Box(Modifier.widgetClick(onClickLabel = tr("Abrir la app de música"), onClick = openApp)) { Vinyl(media, size) }
+    }
+    val buttons = @Composable {
+        val playing = media?.playing == true
+        val label = when {
+            media == null -> tr("Reproducir o pausar")
+            playing -> tr("Pausa")
+            else -> tr("Reproducir")
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (landscape) 18.dp else 26.dp)) {
+            PlainButton(Icons.AutoMirrored.Rounded.VolumeDown, tr("Bajar el volumen"), small = true) { actions.volume(false) }
+            PlainButton(Icons.Rounded.SkipPrevious, tr("Anterior"), onClick = actions::mediaPrevious)
+            Box(
+                Modifier.size(84.dp).clip(CircleShape).background(Color.White).border(5.dp, Black, CircleShape)
+                    .widgetClick(onClickLabel = label, onClick = actions::mediaPlayPause),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, label, Modifier.size(40.dp), tint = Ink)
+            }
+            PlainButton(Icons.Rounded.SkipNext, tr("Siguiente"), onClick = actions::mediaNext)
+            PlainButton(Icons.AutoMirrored.Rounded.VolumeUp, tr("Subir el volumen"), small = true) { actions.volume(true) }
+        }
     }
     val controls = @Composable { mod: Modifier ->
         Column(mod, horizontalAlignment = Alignment.CenterHorizontally) {
             if (media != null) {
-                Progress(media)
+                Progress(media, actions::mediaSeek)
                 Spacer(Modifier.height(18.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(36.dp)) {
-                    PlainButton(Icons.Rounded.SkipPrevious, "Anterior", actions::mediaPrevious)
-                    Box(
-                        Modifier.size(84.dp).clip(CircleShape).background(Color.White).border(5.dp, Black, CircleShape)
-                            .widgetClick(onClickLabel = if (media.playing) "Pausa" else "Reproducir", onClick = actions::mediaPlayPause),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (media.playing) "Pausa" else "Reproducir", Modifier.size(40.dp), tint = Ink)
-                    }
-                    PlainButton(Icons.Rounded.SkipNext, "Siguiente", actions::mediaNext)
-                }
+                buttons()
             } else {
                 Text(
                     when {
-                        ask -> "Para ver lo que suena y manejarlo desde aquí, activa el acceso a notificaciones."
-                        state.mediaSupported -> "Pon música en cualquier app y aparecerá aquí."
-                        else -> "La versión ligera no puede ver qué suena; la completa, con el acceso a notificaciones, sí. Toca el disco para abrir tu app de música."
+                        ask -> tr("Para ver lo que suena, activa el acceso a notificaciones. Los botones ya mandan en la app que suena.")
+                        state.mediaSupported -> tr("Pon música en cualquier app y aparecerá aquí.")
+                        else -> tr("La versión ligera no puede ver qué suena, pero los botones mandan en la app que suena. Toca el disco para abrir tu app de música.")
                     },
-                    style = m(19.sp, 600), textAlign = TextAlign.Center,
+                    style = m(18.sp, 600), textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
                 if (ask) {
-                    BlackButton("Activar acceso") { actions.request(Permission.NOTIFICATIONS_ACCESS) }
+                    BlackButton(tr("Activar acceso")) { actions.request(Permission.NOTIFICATIONS_ACCESS) }
                 } else if (music == null) {
-                    BlackButton("Elegir app de música", pickMusic)
+                    BlackButton(tr("Elegir app de música"), pickMusic)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        BlackButton("Abrir ${music.label}", openApp)
+                        BlackButton(tr("Abrir %s", music.label), openApp)
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            "Cambiar", style = m(17.sp, 700),
+                            tr("Cambiar"), style = m(17.sp, 700),
                             modifier = Modifier.clip(RoundedCornerShape(22.dp)).border(2.dp, Black, RoundedCornerShape(22.dp))
-                                .widgetClick(onClickLabel = "Cambiar la app de música", onClick = pickMusic).padding(horizontal = 22.dp, vertical = 10.dp),
+                                .widgetClick(onClickLabel = tr("Cambiar la app de música"), onClick = pickMusic).padding(horizontal = 22.dp, vertical = 10.dp),
                         )
                     }
                 }
+                Spacer(Modifier.height(14.dp))
+                buttons()
             }
         }
     }
@@ -1364,28 +1581,55 @@ private fun Vinyl(media: MediaInfo?, size: Dp) {
     }
 }
 
+/** Barra de la canción: se toca o se arrastra para llevarla a otro punto. */
 @Composable
-private fun Progress(media: MediaInfo) {
+private fun Progress(media: MediaInfo, onSeek: (Long) -> Unit) {
     val tick = rememberTicker(media.playing)
     val pos = remember(tick, media) { mediaPosition(media) }
-    val frac = if (media.durationMs > 0) (pos.toFloat() / media.durationMs).coerceIn(0f, 1f) else 0f
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val canSeek = media.durationMs > 0
+    val playedFrac = if (canSeek) (pos.toFloat() / media.durationMs).coerceIn(0f, 1f) else 0f
+    val frac = dragging ?: playedFrac
+    val seek by rememberUpdatedState(onSeek)
+    val duration by rememberUpdatedState(media.durationMs)
     Column(Modifier.fillMaxWidth()) {
-        BoxWithConstraints(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.CenterStart) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().height(36.dp)
+                .then(
+                    if (!canSeek) Modifier else Modifier
+                        .semantics { progressBarRangeInfo = ProgressBarRangeInfo(frac, 0f..1f) }
+                        .pointerInput(Unit) {
+                            detectTapGestures { o -> seek((duration * (o.x / size.width).coerceIn(0f, 1f)).toLong()) }
+                        }
+                        .pointerInput(Unit) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { o -> dragging = (o.x / size.width).coerceIn(0f, 1f) },
+                                onDragEnd = { dragging?.let { seek((duration * it).toLong()) }; dragging = null },
+                                onDragCancel = { dragging = null },
+                            ) { change, _ ->
+                                change.consume()
+                                dragging = (change.position.x / size.width).coerceIn(0f, 1f)
+                            }
+                        },
+                ),
+            contentAlignment = Alignment.CenterStart,
+        ) {
             Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Ink.copy(alpha = 0.25f)))
             Box(Modifier.fillMaxWidth(frac).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Ink))
-            Box(Modifier.offset(x = (maxWidth - 18.dp) * frac).size(18.dp).clip(CircleShape).background(Black).border(3.dp, Color.White, CircleShape))
+            val knob = if (dragging != null) 26.dp else 20.dp
+            Box(Modifier.offset(x = (maxWidth - knob) * frac).size(knob).clip(CircleShape).background(Black).border(3.dp, Color.White, CircleShape))
         }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            Text(formatDuration(pos), style = m(14.sp, 700), modifier = Modifier.weight(1f))
-            if (media.durationMs > 0) Text(formatDuration(media.durationMs), style = m(14.sp, 700))
+        Row(Modifier.fillMaxWidth()) {
+            Text(formatDuration(if (dragging != null) (media.durationMs * frac).toLong() else pos), style = m(14.sp, 700), modifier = Modifier.weight(1f))
+            if (canSeek) Text(formatDuration(media.durationMs), style = m(14.sp, 700))
         }
     }
 }
 
 @Composable
-private fun PlainButton(icon: ImageVector, description: String, onClick: () -> Unit) {
-    Box(Modifier.size(60.dp).clip(CircleShape).widgetClick(onClickLabel = description, onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, description, Modifier.size(42.dp), tint = Ink)
+private fun PlainButton(icon: ImageVector, description: String, small: Boolean = false, onClick: () -> Unit) {
+    Box(Modifier.size(if (small) 52.dp else 60.dp).clip(CircleShape).widgetClick(onClickLabel = description, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, description, Modifier.size(if (small) 32.dp else 42.dp), tint = Ink)
     }
 }
 
@@ -1393,72 +1637,116 @@ private fun PlainButton(icon: ImageVector, description: String, onClick: () -> U
 
 @Composable
 private fun Tiempo(state: HomeState, actions: LauncherActions, nav: HomeNav, landscape: Boolean) {
-    val w = state.weather
-    if (w !is WeatherUi.Ready) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(if (w is WeatherUi.NotSet) "Elige tu ciudad para ver la previsión." else "Cargando la previsión…", style = m(20.sp, 600))
-            if (w is WeatherUi.NotSet || w is WeatherUi.Error) {
-                Spacer(Modifier.height(14.dp))
-                BlackButton(if (w is WeatherUi.NotSet) "Elegir ciudad" else "Reintentar", if (w is WeatherUi.NotSet) nav.openSettings else actions::refreshWeather)
-            }
-        }
+    val main = state.weather
+    val secondPlace = state.settings.secondPlace
+    if (main !is WeatherUi.Ready && state.weather2 !is WeatherUi.Ready) {
+        WeatherMessage(state, actions, nav)
         return
     }
-    val place = state.settings.weatherPlace
-    val second = state.settings.secondPlace
+    val turn = LocalPlaceTurn.current
+    val (place, w, isSecond) = shown(state, turn)
+    val other = if (isSecond) state.place else secondPlace
     val days = @Composable { mod: Modifier ->
-        Column(mod) {
-            SectionTitle("Previsión del tiempo")
+        Column(mod.graphicsLayer { alpha = turn.alpha() }) {
+            SectionTitle(tr("Previsión del tiempo"))
             Spacer(Modifier.height(12.dp))
-            if (second != null) SecondPlaceCard(second, state.weather2)
-            val fmt = DateTimeFormatter.ofPattern("EEE d/MM", locale)
-            // Caben tres tarjetas: con segundo lugar se enseñan dos días.
-            w.data.daily.drop(1).take(if (second != null) 2 else 3).forEach { day ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).height(66.dp).clip(RoundedCornerShape(16.dp)).background(Card), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(84.dp).fillMaxHeight().background(Black), contentAlignment = Alignment.Center) {
-                        Icon(weatherIcon(day.code, true), null, Modifier.size(32.dp), tint = Color.White)
-                    }
-                    Column(Modifier.weight(1f).padding(horizontal = 18.dp)) {
-                        Text(day.date.format(fmt).replace(".", "").replaceFirstChar { it.titlecase(locale) }, style = m(15.sp, 500, Ink.copy(alpha = 0.7f)))
-                        Text(weatherDescription(day.code).lowercase(locale), style = m(18.sp, 700))
-                    }
-                    Column(Modifier.padding(end = 18.dp), horizontalAlignment = Alignment.End) {
-                        Text("Máx ${day.max}°", style = m(15.sp, 600))
-                        Text("Mín ${day.min}°", style = m(15.sp, 600))
-                    }
-                }
+            when (w) {
+                is WeatherUi.Ready -> DayGrid(w.data.daily.drop(1).take(6))
+                is WeatherUi.Error -> Text(tr("Sin datos de %s.", w.place), style = m(18.sp, 600))
+                else -> Text(tr("Cargando…"), style = m(18.sp, 600))
             }
         }
     }
+    val map = @Composable { mod: Modifier -> WorldMap(place, other, isSecond, actions, mod.graphicsLayer { alpha = turn.alpha() }) }
     if (landscape) {
         Row(Modifier.fillMaxSize()) {
-            WorldMap(place, second, actions, Modifier.width(540.dp))
+            map(Modifier.width(540.dp))
             Spacer(Modifier.width(56.dp))
             days(Modifier.weight(1f))
         }
     } else {
         Column(Modifier.fillMaxSize()) {
-            WorldMap(place, second, actions, Modifier.fillMaxWidth())
-            Spacer(Modifier.height(24.dp))
+            map(Modifier.fillMaxWidth())
+            Spacer(Modifier.height(18.dp))
             days(Modifier.fillMaxWidth())
         }
     }
 }
 
-/** Mapamundi (Natural Earth, dominio público) con una cruz en la ciudad del tiempo. */
+/** Sin previsión todavía: elegir ciudad, usar la ubicación, esperar o reintentar. */
 @Composable
-private fun WorldMap(place: WeatherPlace?, second: WeatherPlace?, actions: LauncherActions, modifier: Modifier) {
+private fun WeatherMessage(state: HomeState, actions: LauncherActions, nav: HomeNav) {
+    val w = state.weather
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        val text = when {
+            w is WeatherUi.NotSet -> tr("Elige tu ciudad o usa tu ubicación para ver la previsión.")
+            w is WeatherUi.Loading && w.place.isBlank() -> tr("Buscando dónde estás…")
+            w is WeatherUi.Loading -> tr("Cargando la previsión de %s…", w.place)
+            w is WeatherUi.Error && w.noLocation -> tr("No encuentro tu ubicación. Revisa que esté activada o elige tu ciudad.")
+            w is WeatherUi.Error -> tr("No se pudo cargar la previsión de %s. Se volverá a intentar al haber conexión.", w.place)
+            else -> ""
+        }
+        Text(text, style = m(20.sp, 600), textAlign = TextAlign.Center)
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            when {
+                w is WeatherUi.NotSet -> {
+                    BlackButton(tr("Elegir ciudad"), nav.openSettings)
+                    BlackButton(tr("Usar mi ubicación"), actions::useLocation)
+                }
+                w is WeatherUi.Error -> {
+                    BlackButton(tr("Reintentar"), actions::refreshWeather)
+                    if (w.noLocation) BlackButton(tr("Elegir ciudad"), nav.openSettings)
+                }
+            }
+        }
+    }
+}
+
+/** Los seis días siguientes, de dos en dos. */
+@Composable
+private fun DayGrid(days: List<DayForecast>) {
+    val fmt = DateTimeFormatter.ofPattern("EEE d/MM", locale)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        days.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEach { day ->
+                    Row(Modifier.weight(1f).height(62.dp).clip(RoundedCornerShape(14.dp)).background(Card), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(58.dp).fillMaxHeight().background(Black), contentAlignment = Alignment.Center) {
+                            Icon(weatherIcon(day.code, true), null, Modifier.size(28.dp), tint = Color.White)
+                        }
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(day.date.format(fmt).noAbbrevDots().replaceFirstChar { it.titlecase(locale) }, style = m(13.sp, 500, Ink.copy(alpha = 0.7f)), maxLines = 1)
+                            Text(weatherText(day.code), style = m(15.sp, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Column(Modifier.padding(end = 12.dp), horizontalAlignment = Alignment.End) {
+                            Text(tr("Máx %s°", day.max), style = m(13.sp, 600), maxLines = 1)
+                            Text(tr("Mín %s°", day.min), style = m(13.sp, 600), maxLines = 1)
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Mapamundi (Natural Earth, dominio público) con una cruz en la ciudad que toca y un arco hasta la otra. */
+@Composable
+private fun WorldMap(place: WeatherPlace?, other: WeatherPlace?, isSecond: Boolean, actions: LauncherActions, modifier: Modifier) {
+    val first = if (isSecond) other else place
+    val second = if (isSecond) place else other
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("MAPAMUNDI", style = m(17.sp, 800))
+                Text(tr("MAPAMUNDI"), style = m(17.sp, 800))
                 if (place != null) {
                     val country = place.detail.substringAfterLast(", ").takeIf { it.isNotBlank() }
                     Text(listOfNotNull(country, place.name).joinToString(" - "), style = m(16.sp, 500, Ink.copy(alpha = 0.75f)), maxLines = 1)
                 }
             }
-            Box(Modifier.size(44.dp).clip(CircleShape).widgetClick(onClickLabel = "Actualizar el tiempo", onClick = actions::refreshWeather), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Sync, "Actualizar el tiempo", Modifier.size(28.dp), tint = Ink)
+            Box(Modifier.size(44.dp).clip(CircleShape).widgetClick(onClickLabel = tr("Actualizar el tiempo"), onClick = actions::refreshWeather), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Sync, tr("Actualizar el tiempo"), Modifier.size(28.dp), tint = Ink)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -1475,24 +1763,27 @@ private fun WorldMap(place: WeatherPlace?, second: WeatherPlace?, actions: Launc
                     val line = Color(0xFFFFF1E2).copy(alpha = 0.85f)
                     drawLine(line, Offset(o.x, 0f), Offset(o.x, size.height), 1.5.dp.toPx())
                     drawLine(line, Offset(0f, o.y), Offset(size.width, o.y), 1.5.dp.toPx())
-                    if (second != null) {
-                        val t = at(second)
+                    if (first != null && second != null) {
+                        val a = at(first)
+                        val b = at(second)
                         // Arco entre los dos lugares.
-                        val mid = Offset((o.x + t.x) / 2f, minOf(o.y, t.y) - size.height * 0.18f)
-                        drawPath(Path().apply { moveTo(o.x, o.y); quadraticBezierTo(mid.x, mid.y, t.x, t.y) }, Color.White.copy(alpha = 0.9f), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
-                        drawCircle(Color.White, 6.dp.toPx(), t)
-                        drawCircle(Ink, 6.dp.toPx(), t, style = Stroke(2.dp.toPx()))
+                        val mid = Offset((a.x + b.x) / 2f, minOf(a.y, b.y) - size.height * 0.18f)
+                        drawPath(Path().apply { moveTo(a.x, a.y); quadraticBezierTo(mid.x, mid.y, b.x, b.y) }, Color.White.copy(alpha = 0.9f), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
+                        drawCircle(Color.White, 6.dp.toPx(), b)
+                        drawCircle(Ink, 6.dp.toPx(), b, style = Stroke(2.dp.toPx()))
                     }
-                    drawCircle(accent, 6.dp.toPx(), o)
-                    drawCircle(Color.White, 6.dp.toPx(), o, style = Stroke(2.dp.toPx()))
+                    first?.let {
+                        drawCircle(accent, 6.dp.toPx(), at(it))
+                        drawCircle(Color.White, 6.dp.toPx(), at(it), style = Stroke(2.dp.toPx()))
+                    }
                 }
             }
         }
         if (place != null) {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (second != null) {
+                if (first != null && second != null) {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(Orange).border(1.5.dp, Ink, CircleShape))
-                    Text(" ${place.name}   ", style = m(13.sp, 700), maxLines = 1)
+                    Text(" ${first.name}   ", style = m(13.sp, 700), maxLines = 1)
                     Box(Modifier.size(10.dp).clip(CircleShape).background(Color.White).border(1.5.dp, Ink, CircleShape))
                     Text(" ${second.name}", style = m(13.sp, 700), maxLines = 1)
                 }
@@ -1503,31 +1794,308 @@ private fun WorldMap(place: WeatherPlace?, second: WeatherPlace?, actions: Launc
     }
 }
 
-/** Tarjeta «ahora» del segundo lugar: su hora local, el cielo y la temperatura. */
-@Composable
-private fun SecondPlaceCard(place: WeatherPlace, weather: WeatherUi) {
-    val is24 = is24Hour()
-    val time = timeIn(weather)
-    val d = (weather as? WeatherUi.Ready)?.data
-    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).height(66.dp).clip(RoundedCornerShape(16.dp)).background(Card), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.width(84.dp).fillMaxHeight().background(Black), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(time?.let { formatClock(it, is24) } ?: "--:--", style = m(18.sp, 800, Color.White))
-            Text("HORA", style = m(11.sp, 600, Gray))
-        }
-        Column(Modifier.weight(1f).padding(horizontal = 18.dp)) {
-            Text(place.name + " · ahora", style = m(15.sp, 500, Ink.copy(alpha = 0.7f)), maxLines = 1)
-            Text(d?.let { weatherDescription(it.code).lowercase(locale) } ?: if (weather is WeatherUi.Error) "sin datos" else "cargando…", style = m(18.sp, 700), maxLines = 1)
-        }
-        if (d != null) {
-            Icon(weatherIcon(d.code, d.isDay), null, Modifier.size(28.dp), tint = Ink)
-            Spacer(Modifier.width(8.dp))
-            Text("${d.temperature}°", style = m(26.sp, 800), modifier = Modifier.padding(end = 18.dp))
-        }
-    }
-}
-
 // Límites del dibujo del mapa (proyección equirrectangular, de 84° N a 58° S).
 private const val MAP_W = 1200f
 private const val MAP_H = 520f
 private const val MAP_TOP = 84.0
 private const val MAP_BOTTOM = -58.0
+
+// ---------- Widgets ----------
+
+/** Medida de media fila de widgets, con su separación. */
+private val WIDGET_ROW = 60.dp
+private val WIDGET_GAP = 12.dp
+
+/** Cabecera de la pestaña: «Añadir widget» o, con uno elegido, sus mandos. */
+@Composable
+private fun WidgetsSummary(hub: WidgetHub, landscape: Boolean) {
+    val accent = Orange
+    if (hub.placed.none { it.id == hub.selected }) {
+        Column {
+            Row(
+                Modifier.clip(CircleShape).border(2.dp, accent, CircleShape).widgetClick(onClickLabel = tr("Añadir widget")) { hub.selected = null; hub.choosing = true }
+                    .padding(start = 18.dp, end = 26.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Add, null, Modifier.size(26.dp), tint = accent)
+                Spacer(Modifier.width(12.dp))
+                Text(tr("Añadir widget"), style = m(20.sp, 600, Color.White))
+            }
+            if (hub.placed.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(tr("Mantén pulsado un widget para moverlo o quitarlo."), style = m(16.sp, 500, Gray))
+            }
+        }
+    } else {
+        val controls = listOf(
+            Triple(Icons.Rounded.ArrowUpward, tr("Subir")) { hub.move(-1) },
+            Triple(Icons.Rounded.ArrowDownward, tr("Bajar")) { hub.move(1) },
+            Triple(Icons.Rounded.SwapHoriz, tr("Ancho")) { hub.toggleWidth() },
+            Triple(Icons.Rounded.UnfoldLess, tr("Encoger")) { hub.resize(-1) },
+            Triple(Icons.Rounded.UnfoldMore, tr("Estirar")) { hub.resize(1) },
+            Triple(Icons.Rounded.Delete, tr("Quitar")) { hub.remove() },
+            Triple(Icons.Rounded.Check, tr("Listo")) { hub.selected = null },
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(if (landscape) 10.dp else 8.dp)) {
+            controls.forEach { (icon, label, act) ->
+                Column(
+                    Modifier.width(70.dp).clip(RoundedCornerShape(16.dp)).widgetClick(onClickLabel = label, onClick = act).padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.size(54.dp).border(2.dp, accent, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(icon, null, Modifier.size(28.dp), tint = Color.White)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(label, style = m(14.sp, 700, Color.White), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** Los widgets colocados, en columnas: dos en vertical y cuatro en horizontal (uno ancho ocupa dos). */
+@Composable
+private fun WidgetsPage(state: HomeState, hub: WidgetHub, landscape: Boolean) {
+    val list = hub.placed.toList()
+    val scroll = rememberScrollState()
+    LifecycleStartEffect(hub) {
+        hub.listen(true)
+        onStopOrDispose { hub.listen(false) }
+    }
+    DisposableEffect(hub) { onDispose { hub.clearViews() } }
+    val added = hub.added
+    LaunchedEffect(added) {
+        if (added == 0) return@LaunchedEffect
+        delay(120)
+        scroll.animateScrollTo(scroll.maxValue)
+    }
+    if (list.isEmpty()) {
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(tr("Aquí van tus widgets: los de otras apps y uno del tiempo propio."), style = m(20.sp, 600), textAlign = TextAlign.Center)
+            Spacer(Modifier.height(14.dp))
+            BlackButton(tr("Añadir widget")) { hub.choosing = true }
+        }
+        return
+    }
+    // Tocar fuera de los widgets suelta el elegido (sin semántica de botón: no tapa a los widgets).
+    Box(Modifier.fillMaxSize().pointerInput(hub) { detectTapGestures { hub.selected = null } }) {
+        Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            Layout({ list.forEach { w -> key(w.id) { WidgetBox(state, hub, w) } } }, Modifier.padding(bottom = 12.dp)) { items, c ->
+                val lanes = if (landscape) 4 else 2
+                val gap = WIDGET_GAP.roundToPx()
+                val laneW = (c.maxWidth - gap * (lanes - 1)) / lanes
+                val heights = IntArray(lanes)
+                val spots = items.mapIndexed { i, item ->
+                    val w = list[i]
+                    val span = if (w.half) 1 else 2
+                    val h = (WIDGET_ROW * w.rows - WIDGET_GAP).roundToPx()
+                    val start = (0..lanes - span step span).minBy { st -> (st until st + span).maxOf { heights[it] } }
+                    val y = (start until start + span).maxOf { heights[it] }
+                    val placeable = item.measure(Constraints.fixed(laneW * span + gap * (span - 1), h))
+                    for (l in start until start + span) heights[l] = y + h + gap
+                    Triple(placeable, start * (laneW + gap), y)
+                }
+                layout(c.maxWidth, (heights.max() - gap).coerceAtLeast(0)) { spots.forEach { (p, x, y) -> p.place(x, y) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WidgetBox(state: HomeState, hub: WidgetHub, w: PlacedWidget) {
+    val shape = RoundedCornerShape(18.dp)
+    val chosen = hub.selected == w.id
+    Box(if (chosen) Modifier.border(4.dp, Ink, shape).padding(4.dp) else Modifier) {
+        if (w.id == WEATHER_WIDGET) {
+            val open = LocalOpenTab.current
+            WeatherWidget(
+                state,
+                Modifier.fillMaxSize().clip(shape).pointerInput(hub) {
+                    detectTapGestures(onLongPress = { hub.selected = WEATHER_WIDGET }) { if (hub.selected != null) hub.selected = null else open(PliegueTab.TIEMPO) }
+                }.semantics(mergeDescendants = true) {
+                    contentDescription = tr("Widget del tiempo")
+                    onClick(tr("Abrir el tiempo")) { open(PliegueTab.TIEMPO); true }
+                    onLongClick(tr("Mover o quitar")) { hub.selected = WEATHER_WIDGET; true }
+                },
+            )
+        } else {
+            hub.Host(w.id, Modifier.fillMaxSize().clip(shape))
+        }
+    }
+}
+
+/** El widget del tiempo propio: el cielo de fondo y, si cabe, los próximos días; alterna las dos ciudades. */
+@Composable
+private fun WeatherWidget(state: HomeState, modifier: Modifier) = BoxWithConstraints(modifier) {
+    val turn = LocalPlaceTurn.current
+    val (place, weather, _) = shown(state, turn)
+    val d = (weather as? WeatherUi.Ready)?.data
+    val gray = d != null && d.code > 2
+    val sky = when {
+        d?.isDay == false -> if (gray) listOf(Color(0xFF1B2433), Color(0xFF46546B)) else listOf(Color(0xFF0D1A3F), Color(0xFF3A5190))
+        gray -> listOf(Color(0xFF4C6580), Color(0xFF8CA4BA))
+        else -> listOf(Color(0xFF2573DA), Color(0xFF74B4F4))
+    }
+    val top by animateColorAsState(sky[0], tween(640), label = "cielo arriba")
+    val bottom by animateColorAsState(sky[1], tween(640), label = "cielo abajo")
+    val w = maxWidth
+    val h = maxHeight
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(top, bottom))))
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = turn.alpha() }.padding(horizontal = 20.dp, vertical = 16.dp)) {
+        if (d == null) {
+            Text(
+                when (weather) {
+                    WeatherUi.NotSet -> tr("Elige tu ciudad en Ajustes")
+                    is WeatherUi.Error -> tr("Sin datos del tiempo")
+                    else -> tr("Cargando el tiempo…")
+                },
+                style = m(18.sp, 700, Color.White), modifier = Modifier.align(Alignment.Center), textAlign = TextAlign.Center,
+            )
+            return@Box
+        }
+        val name = place?.name ?: d.place
+        val desc = weatherText(d.code)
+        val range = "${d.max}° / ${d.min}°"
+        val wide = w > 300.dp
+        when {
+            h < 150.dp -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                Text("${d.temperature}°", style = m(if (h < 100.dp) 34.sp else 48.sp, 300, Color.White))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(name, style = m(17.sp, 700, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (wide || h >= 100.dp) Text("$desc  $range", style = m(14.sp, 500, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(weatherIcon(d.code, d.isDay), null, Modifier.size(if (h < 100.dp) 36.dp else 48.dp), tint = Color.White)
+            }
+            wide -> Column(Modifier.fillMaxSize()) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        Text(name, style = m(18.sp, 700, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${d.temperature}°", style = m(64.sp, 300, Color.White))
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Icon(weatherIcon(d.code, d.isDay), null, Modifier.size(52.dp), tint = Color.White)
+                        Spacer(Modifier.height(6.dp))
+                        Text(desc, style = m(16.sp, 500, Color.White), maxLines = 1)
+                        Text(range, style = m(16.sp, 600, Color.White))
+                    }
+                }
+                val days = d.daily.drop(1).take(if (w > 560.dp) 6 else 5)
+                if (h >= 220.dp && days.isNotEmpty()) {
+                    Spacer(Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth()) {
+                        days.forEach { day ->
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(day.date.format(DateTimeFormatter.ofPattern("EEE", locale)).noAbbrevDots().replaceFirstChar { it.titlecase(locale) }, style = m(14.sp, 500, Color.White.copy(alpha = 0.9f)))
+                                Icon(weatherIcon(day.code, true), null, Modifier.padding(vertical = 4.dp).size(30.dp), tint = Color.White)
+                                Text("${day.max}° / ${day.min}°", style = m(14.sp, 700, Color.White), maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+            else -> Column(Modifier.fillMaxSize()) {
+                Text(name, style = m(17.sp, 700, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${d.temperature}°", style = m(56.sp, 300, Color.White), modifier = Modifier.weight(1f))
+                    Icon(weatherIcon(d.code, d.isDay), null, Modifier.size(52.dp), tint = Color.White)
+                }
+                Spacer(Modifier.weight(1f))
+                Text(desc, style = m(15.sp, 500, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(range, style = m(15.sp, 700, Color.White))
+            }
+        }
+    }
+}
+
+/** Elegir un widget: primero la app y después el widget. El del tiempo propio va el primero. */
+@Composable
+private fun WidgetPicker(state: HomeState, hub: WidgetHub, landscape: Boolean) {
+    var source by remember { mutableStateOf<WidgetSource?>(null) }
+    val close = { if (source != null) source = null else hub.choosing = false }
+    BackHandler(onBack = close)
+    val sources by produceState<List<WidgetSource>?>(null, hub, state.apps) { value = hub.sources(state.apps) }
+    val noRipple = remember { MutableInteractionSource() }
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable(noRipple, null) { hub.choosing = false },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.fillMaxWidth(if (landscape) 0.82f else 0.92f).fillMaxHeight(if (landscape) 0.9f else 0.84f)
+                .clip(RoundedCornerShape(32.dp)).background(Black).clickable(noRipple, null) {}.padding(28.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (source != null) {
+                    Box(Modifier.size(52.dp).clip(CircleShape).widgetClick(onClickLabel = tr("Volver a las apps")) { source = null }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Volver a las apps"), Modifier.size(30.dp), tint = Color.White)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Title(tr("ELIGE"), if (source == null) tr("UNA APP") else tr("UN WIDGET"), 32.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(source?.label ?: tr("Apps que ofrecen widgets"), style = m(16.sp, 500, Gray))
+                }
+                Box(Modifier.size(52.dp).clip(CircleShape).widgetClick(onClickLabel = tr("Cerrar")) { hub.choosing = false }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Close, tr("Cerrar"), Modifier.size(30.dp), tint = Color.White)
+                }
+            }
+            Spacer(Modifier.height(22.dp))
+            val chosen = source
+            if (chosen == null) {
+                LazyVerticalGrid(GridCells.Adaptive(112.dp), Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    item(key = "tiempo") {
+                        PickerCell(tr("Tiempo"), tr("Poner el widget del tiempo"), hub::addWeather) {
+                            Icon(Icons.Rounded.Cloud, null, Modifier.size(40.dp), tint = Color.White)
+                        }
+                    }
+                    items(sources.orEmpty(), key = { it.packageName }) { src ->
+                        PickerCell(src.label, tr("Widgets de %s", src.label), { source = src }) {
+                            val app = src.app
+                            if (app != null) AppGlyph(app, 74.dp, Color.White, uniform = true)
+                            else Icon(Icons.Rounded.Widgets, null, Modifier.size(36.dp), tint = Color.White)
+                        }
+                    }
+                }
+                if (sources?.isEmpty() == true) Text(tr("Ninguna app instalada ofrece widgets."), style = m(16.sp, 500, Gray))
+            } else {
+                LazyVerticalGrid(GridCells.Adaptive(if (landscape) 420.dp else 330.dp), Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(chosen.options, key = { it.key }) { option ->
+                        val preview by produceState<ImageBitmap?>(null, option) { value = hub.preview(option) }
+                        Row(
+                            Modifier.height(110.dp).clip(RoundedCornerShape(16.dp)).background(Card).widgetClick(onClickLabel = tr("Poner %s", option.label)) { hub.add(option) },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.width(150.dp).fillMaxHeight().background(Color(0xFF242424)).padding(10.dp), contentAlignment = Alignment.Center) {
+                                val img = preview
+                                val app = chosen.app
+                                when {
+                                    img != null -> Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                    app != null -> AppGlyph(app, 60.dp, Color.White, uniform = true)
+                                    else -> Icon(Icons.Rounded.Widgets, null, Modifier.size(36.dp), tint = Color.White)
+                                }
+                            }
+                            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                                Text(option.label.ifBlank { chosen.label }, style = m(17.sp, 700), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text("${option.cols} × ${option.rows}", style = m(15.sp, 500, Ink.copy(alpha = 0.7f)))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickerCell(label: String, action: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    Column(
+        Modifier.clip(RoundedCornerShape(18.dp)).widgetClick(onClickLabel = action, onClick = onClick).padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(74.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF242424)), contentAlignment = Alignment.Center) { icon() }
+        Spacer(Modifier.height(6.dp))
+        Text(label, style = m(14.sp, 600, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 4.dp))
+    }
+}

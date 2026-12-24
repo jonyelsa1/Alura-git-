@@ -1,5 +1,6 @@
 package dev.lanzador.tablet
 
+import dev.lanzador.tablet.data.tr
 import android.Manifest
 import android.content.Intent
 import android.graphics.Color
@@ -16,6 +17,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.edit
 import androidx.lifecycle.lifecycleScope
+import androidx.compose.runtime.CompositionLocalProvider
+import dev.lanzador.tablet.data.AndroidWidgets
+import dev.lanzador.tablet.data.LocalWidgetHub
 import dev.lanzador.tablet.data.PhotoSource
 import dev.lanzador.tablet.data.WallpaperMode
 import dev.lanzador.tablet.ui.LauncherRoot
@@ -28,12 +32,19 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: LauncherViewModel by viewModels()
 
+    /** Página de widgets de Pliegue. */
+    private val widgets by lazy { AndroidWidgets(this) }
+
     private val calendarPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         viewModel.refreshCalendar()
     }
 
     private val photosPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         viewModel.refreshPhotos(force = true)
+    }
+
+    private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        viewModel.refreshWeather(force = true)
     }
 
     private val notificationsPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -54,12 +65,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Android pone un velo detrás de los botones para que se vean; el launcher no lo necesita.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
-        setContent { LauncherRoot(viewModel) }
+        setContent { CompositionLocalProvider(LocalWidgetHub provides widgets) { LauncherRoot(viewModel) } }
     }
 
     override fun onResume() {
         super.onResume()
         viewModel.onResume()
+    }
+
+    @Deprecated("Los widgets usan startActivityForResult de AppWidgetHost")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        widgets.onResult(requestCode, resultCode == RESULT_OK)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -69,6 +87,8 @@ class MainActivity : ComponentActivity() {
     }
 
     fun requestCalendar() = calendarPermission.launch(Manifest.permission.READ_CALENDAR)
+
+    fun requestLocation() = locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
 
     fun requestPhotos() = photosPermission.launch(PhotoSource.permissions)
 
@@ -104,7 +124,7 @@ class MainActivity : ComponentActivity() {
                     file.absolutePath
                 }.getOrNull()
             }
-            if (path == null) Toast.makeText(this@MainActivity, "No se pudo usar esa foto", Toast.LENGTH_SHORT).show()
+            if (path == null) Toast.makeText(this@MainActivity, tr("No se pudo usar esa foto"), Toast.LENGTH_SHORT).show()
             else viewModel.prefs.updateSettings { it.copy(userPhoto = path) }
         }
     }
@@ -121,7 +141,7 @@ class MainActivity : ComponentActivity() {
                 }.getOrNull()
             }
             if (path == null) {
-                Toast.makeText(this@MainActivity, "No se pudo usar esa foto", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, tr("No se pudo usar esa foto"), Toast.LENGTH_SHORT).show()
             } else {
                 viewModel.prefs.updateSettings { it.copy(wallpaperMode = WallpaperMode.PHOTO, wallpaperPhoto = path) }
             }

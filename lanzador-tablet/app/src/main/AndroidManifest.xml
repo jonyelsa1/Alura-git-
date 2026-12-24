@@ -3,6 +3,8 @@
 
     <!-- Tiempo (Open-Meteo) -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Población automática del tiempo (se pide al usuario) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Deslizar hacia abajo para abrir las notificaciones -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- Opción «Desinstalar» del menú de cada app -->

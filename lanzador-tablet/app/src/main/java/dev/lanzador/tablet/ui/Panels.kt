@@ -1,5 +1,7 @@
 package dev.lanzador.tablet.ui
 
+import dev.lanzador.tablet.data.I18n
+import dev.lanzador.tablet.data.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -46,6 +48,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.Button
@@ -116,7 +119,7 @@ private fun StyleCard(style: LauncherStyle, selected: Boolean, onClick: () -> Un
             )
             if (selected) {
                 Icon(
-                    Icons.Rounded.CheckCircle, "Elegido", tint = scheme.primary,
+                    Icons.Rounded.CheckCircle, tr("Elegido"), tint = scheme.primary,
                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).clip(CircleShape).background(scheme.surface),
                 )
             }
@@ -144,10 +147,10 @@ fun StylePicker(visible: Boolean, state: HomeState, actions: LauncherActions, on
                 Column(Modifier.padding(28.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Estilo de hoy", style = MaterialTheme.typography.headlineSmall)
-                            Text("Toca uno para cambiar al momento", style = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant))
+                            Text(tr("Estilo de hoy"), style = MaterialTheme.typography.headlineSmall)
+                            Text(tr("Toca uno para cambiar al momento"), style = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant))
                         }
-                        IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Cerrar") }
+                        IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, tr("Cerrar")) }
                     }
                     Spacer(Modifier.height(18.dp))
                     BoxWithConstraints {
@@ -167,8 +170,8 @@ fun StylePicker(visible: Boolean, state: HomeState, actions: LauncherActions, on
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Switch(state.settings.dailyRotation, { v -> actions.updateSettings { it.copy(dailyRotation = v) } })
                         Spacer(Modifier.width(12.dp))
-                        Text("Un estilo distinto cada día", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        FilledTonalButton(onClick = onMore) { Text("Más ajustes") }
+                        Text(tr("Un estilo distinto cada día"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        FilledTonalButton(onClick = onMore) { Text(tr("Más ajustes")) }
                     }
                 }
             }
@@ -196,7 +199,7 @@ fun TaskEditor(visible: Boolean, actions: LauncherActions, onClose: () -> Unit) 
                 shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainerHigh, contentColor = scheme.onSurface,
             ) {
                 Column(Modifier.padding(24.dp)) {
-                    Text("Nueva tarea", style = MaterialTheme.typography.titleLarge)
+                    Text(tr("Nueva tarea"), style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.height(14.dp))
                     BasicTextField(
                         text, { text = it }, singleLine = true,
@@ -207,14 +210,14 @@ fun TaskEditor(visible: Boolean, actions: LauncherActions, onClose: () -> Unit) 
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(scheme.surfaceContainerHighest)
                             .padding(horizontal = 18.dp, vertical = 16.dp).focusRequester(focus),
                         decorationBox = { inner ->
-                            Box { if (text.isEmpty()) Text("Por ejemplo: comprar pan", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, color = scheme.onSurfaceVariant)); inner() }
+                            Box { if (text.isEmpty()) Text(tr("Por ejemplo: comprar pan"), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, color = scheme.onSurfaceVariant)); inner() }
                         },
                     )
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onClose) { Text("Cancelar") }
+                        TextButton(onClick = onClose) { Text(tr("Cancelar")) }
                         Spacer(Modifier.width(8.dp))
-                        Button(onClick = submit, enabled = text.isNotBlank()) { Text("Añadir") }
+                        Button(onClick = submit, enabled = text.isNotBlank()) { Text(tr("Añadir")) }
                     }
                 }
             }
@@ -255,28 +258,35 @@ private fun SettingsContent(state: HomeState, actions: LauncherActions, onClose:
                 .imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 20.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Personalizar", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Cerrar") }
+                Text(tr("Personalizar"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, tr("Cerrar")) }
             }
 
-            Section("Estilo")
+            Section(tr("Estilo"))
             LauncherStyle.entries.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { st -> StyleCard(st, st == state.style, { actions.setStyle(st) }, Modifier.weight(1f)) }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            SwitchRow("Un estilo distinto cada día", "Los cinco estilos, por turnos", s.dailyRotation) { v ->
+            SwitchRow(tr("Un estilo distinto cada día"), tr("Los cinco estilos, por turnos"), s.dailyRotation) { v ->
                 actions.updateSettings { it.copy(dailyRotation = v) }
             }
-            SwitchRow("Pantalla completa", "Oculta la barra de Android de abajo en el escritorio. Desliza desde el borde inferior para verla un momento.", s.fullScreen) { v ->
+            SwitchRow(tr("Pantalla completa"), tr("Oculta la barra de Android de abajo en el escritorio. Desliza desde el borde inferior para verla un momento."), s.fullScreen) { v ->
                 actions.updateSettings { it.copy(fullScreen = v) }
             }
 
-            Section("Tu perfil (estilo Pliegue)")
+            Section(tr("Idioma"))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                I18n.LANGUAGES.forEach { (code, name) ->
+                    FilterChip(selected = I18n.lang == code, onClick = { actions.updateSettings { it.copy(language = code) } }, label = { Text(name) })
+                }
+            }
+
+            Section(tr("Tu perfil (estilo Pliegue)"))
             ProfileEditor(state, actions)
 
-            Section("Fondo")
+            Section(tr("Fondo"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WallpaperMode.entries.forEach { m ->
                     FilterChip(selected = s.wallpaperMode == m, onClick = { if (m == WallpaperMode.PHOTO && s.wallpaperPhoto == null) actions.pickWallpaperPhoto() else actions.setWallpaperMode(m) }, label = { Text(m.label) })
@@ -284,74 +294,94 @@ private fun SettingsContent(state: HomeState, actions: LauncherActions, onClose:
             }
             Text(
                 when (s.wallpaperMode) {
-                    WallpaperMode.STYLE -> "Cada estilo trae su fondo. Los cristales lo desenfocan."
-                    WallpaperMode.PHOTO -> "Tu foto de fondo, con los cristales desenfocándola."
-                    WallpaperMode.SYSTEM -> "El fondo de Android. Los cristales se ven translúcidos, sin desenfoque."
+                    WallpaperMode.STYLE -> tr("Cada estilo trae su fondo. Los cristales lo desenfocan.")
+                    WallpaperMode.PHOTO -> tr("Tu foto de fondo, con los cristales desenfocándola.")
+                    WallpaperMode.SYSTEM -> tr("El fondo de Android. Los cristales se ven translúcidos, sin desenfoque.")
                 },
                 style = MaterialTheme.typography.bodySmall.copy(color = scheme.onSurfaceVariant), modifier = Modifier.padding(top = 8.dp),
             )
             if (s.wallpaperMode == WallpaperMode.PHOTO) {
-                TextButton(onClick = actions::pickWallpaperPhoto) { Text("Elegir otra foto") }
+                TextButton(onClick = actions::pickWallpaperPhoto) { Text(tr("Elegir otra foto")) }
             }
 
-            Section("Tiempo")
-            WeatherPlacePicker(state.settings.weatherPlace, "Sin ubicación", actions) { p -> actions.updateSettings { it.copy(weatherPlace = p) } }
+            Section(tr("Tiempo"))
+            val autoText = when {
+                !state.autoPlace -> tr("Sin ubicación")
+                state.settings.autoPlace != null -> tr("Ubicación de la tablet: %s", state.settings.autoPlace.name)
+                else -> tr("Ubicación de la tablet")
+            }
+            WeatherPlacePicker(state.settings.weatherPlace, autoText, actions) { p -> actions.updateSettings { it.copy(weatherPlace = p) } }
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!state.autoPlace) {
+                    FilledTonalButton(onClick = actions::useLocation) {
+                        Icon(Icons.Rounded.MyLocation, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(tr("Usar mi ubicación"))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                }
+                Text(
+                    if (state.autoPlace) tr("La población sale de la ubicación aproximada. Si buscas una ciudad, manda la que escribas.")
+                    else tr("Con la ubicación aproximada, la población se pone sola."),
+                    style = MaterialTheme.typography.bodySmall.copy(color = scheme.onSurfaceVariant), modifier = Modifier.weight(1f),
+                )
+            }
 
-            Section("Segundo lugar (estilo Pliegue)")
-            WeatherPlacePicker(state.settings.secondPlace, "Ninguno", actions) { p -> actions.updateSettings { it.copy(secondPlace = p) } }
+            Section(tr("Segundo lugar (estilo Pliegue)"))
+            WeatherPlacePicker(state.settings.secondPlace, tr("Ninguno"), actions) { p -> actions.updateSettings { it.copy(secondPlace = p) } }
             Text(
-                "Su hora y su tiempo salen debajo de tu nombre y en la pestaña Tiempo.",
+                tr("Su hora y su tiempo salen debajo de tu nombre; en la pestaña Tiempo se turna con la primera cada 6 segundos."),
                 style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant), modifier = Modifier.padding(top = 6.dp),
             )
 
-            Section("Temporizador de enfoque")
+            Section(tr("Temporizador de enfoque"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(5, 15, 25, 45, 60).forEach { m ->
-                    FilterChip(selected = s.timerMinutes == m, onClick = { actions.timerMinutes(m) }, label = { Text("$m min") })
+                    FilterChip(selected = s.timerMinutes == m, onClick = { actions.timerMinutes(m) }, label = { Text(tr("%s min", m)) })
                 }
             }
 
-            Section("Permisos")
-            PermissionRow("Calendario", "Eventos de hoy y mañana", state.calendar !is CalendarUi.NoPermission) { actions.request(Permission.CALENDAR) }
-            PermissionRow("Fotos", "Recuerdos de hace un año (Bento)", state.photos !is PhotoUi.NoPermission) { actions.request(Permission.PHOTOS) }
+            Section(tr("Permisos"))
+            PermissionRow(tr("Calendario"), tr("Eventos de hoy y mañana"), state.calendar !is CalendarUi.NoPermission) { actions.request(Permission.CALENDAR) }
+            PermissionRow(tr("Fotos"), tr("Recuerdos de hace un año (Bento)"), state.photos !is PhotoUi.NoPermission) { actions.request(Permission.PHOTOS) }
             if (state.mediaSupported) {
-                PermissionRow("Música y avisos", "Lo que suena y contadores de notificaciones", state.notificationAccess) { actions.request(Permission.NOTIFICATIONS_ACCESS) }
+                PermissionRow(tr("Música y avisos"), tr("Lo que suena y contadores de notificaciones"), state.notificationAccess) { actions.request(Permission.NOTIFICATIONS_ACCESS) }
                 Text(
-                    "Si «Música y avisos» aparece bloqueado: Información de la app ▸ menú ⋮ ▸ Permitir ajustes restringidos, y vuelve a intentarlo.",
+                    tr("Si «Música y avisos» aparece bloqueado: Información de la app ▸ menú ⋮ ▸ Permitir ajustes restringidos, y vuelve a intentarlo."),
                     style = MaterialTheme.typography.bodySmall.copy(color = scheme.onSurfaceVariant), modifier = Modifier.padding(top = 6.dp),
                 )
             } else {
                 Text(
-                    "Versión ligera: sin lector de notificaciones, así que no muestra la música que suena ni los contadores de avisos. Es lo que permite instalarla sin que Play Protect la bloquee.",
+                    tr("Versión ligera: sin lector de notificaciones, así que no muestra la música que suena ni los contadores de avisos. Es lo que permite instalarla sin que Play Protect la bloquee."),
                     style = MaterialTheme.typography.bodySmall.copy(color = scheme.onSurfaceVariant), modifier = Modifier.padding(top = 6.dp),
                 )
             }
 
-            Section("Apps ocultas")
+            Section(tr("Apps ocultas"))
             if (state.hidden.isEmpty()) {
-                Text("Ninguna. Para ocultar una, mantenla pulsada en el cajón.", style = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant))
+                Text(tr("Ninguna. Para ocultar una, mantenla pulsada en el cajón."), style = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant))
             } else {
                 state.hidden.forEach { app ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Image(app.icon, null, Modifier.size(36.dp))
                         Spacer(Modifier.width(14.dp))
                         Text(app.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { actions.setHidden(app, false) }) { Text("Mostrar") }
+                        TextButton(onClick = { actions.setHidden(app, false) }) { Text(tr("Mostrar")) }
                     }
                 }
             }
 
-            Section("Sistema")
-            ActionRow(Icons.Rounded.Home, "Pantalla de inicio predeterminada", "Elige Lanzador como launcher", actions::openDefaultLauncherSettings)
-            ActionRow(Icons.Rounded.Wallpaper, "Fondo de pantalla de Android", "Se usa con «Fondo: del sistema»", actions::openWallpaperPicker)
+            Section(tr("Sistema"))
+            ActionRow(Icons.Rounded.Home, tr("Pantalla de inicio predeterminada"), tr("Elige Lanzador como launcher"), actions::openDefaultLauncherSettings)
+            ActionRow(Icons.Rounded.Wallpaper, tr("Fondo de pantalla de Android"), tr("Se usa con «Fondo: del sistema»"), actions::openWallpaperPicker)
 
-            Section("Gestos")
+            Section(tr("Gestos"))
             Text(
-                "Desliza hacia arriba: todas las apps.\nDesliza hacia abajo: notificaciones.\nMantén pulsado el fondo: cambiar de estilo.\nDesliza desde el borde inferior: barra de Android (con pantalla completa).\nMantén pulsada una app: accesos directos, favoritos, dock y más.\nMantén pulsada una tarea: borrarla.",
+                tr("Desliza hacia arriba: todas las apps.\nDesliza hacia abajo: notificaciones.\nMantén pulsado el fondo: cambiar de estilo.\nDesliza desde el borde inferior: barra de Android (con pantalla completa).\nMantén pulsada una app: accesos directos, favoritos, dock y más.\nMantén pulsada una tarea: borrarla."),
                 style = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant),
             )
             Spacer(Modifier.height(24.dp))
-            Text("Lanzador ${dev.lanzador.tablet.BuildConfig.VERSION_NAME} · Tiempo de Open-Meteo.com (CC BY 4.0)", style = MaterialTheme.typography.labelMedium.copy(color = scheme.outline))
+            Text(tr("Lanzador %s · Tiempo de Open-Meteo.com (CC BY 4.0)", dev.lanzador.tablet.BuildConfig.VERSION_NAME), style = MaterialTheme.typography.labelMedium.copy(color = scheme.outline))
         }
     }
 }
@@ -362,22 +392,22 @@ private fun ProfileEditor(state: HomeState, actions: LauncherActions) {
     var name by remember(state.settings.userName) { mutableStateOf(state.settings.userName) }
     OutlinedTextField(
         value = name, onValueChange = { name = it.take(40) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-        label = { Text("Tu nombre") }, shape = RoundedCornerShape(16.dp),
+        label = { Text(tr("Tu nombre")) }, shape = RoundedCornerShape(16.dp),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { actions.updateSettings { it.copy(userName = name.trim()) } }),
         trailingIcon = {
-            if (name.trim() != state.settings.userName) TextButton(onClick = { actions.updateSettings { it.copy(userName = name.trim()) } }) { Text("Guardar") }
+            if (name.trim() != state.settings.userName) TextButton(onClick = { actions.updateSettings { it.copy(userName = name.trim()) } }) { Text(tr("Guardar")) }
         },
     )
     Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalButton(onClick = actions::pickProfilePhoto) { Text(if (state.settings.userPhoto == null) "Elegir foto" else "Cambiar foto") }
+        FilledTonalButton(onClick = actions::pickProfilePhoto) { Text(if (state.settings.userPhoto == null) tr("Elegir foto") else tr("Cambiar foto")) }
         if (state.settings.userPhoto != null) {
             Spacer(Modifier.width(8.dp))
-            TextButton(onClick = { actions.updateSettings { it.copy(userPhoto = null) } }) { Text("Quitar foto") }
+            TextButton(onClick = { actions.updateSettings { it.copy(userPhoto = null) } }) { Text(tr("Quitar foto")) }
         }
     }
     Text(
-        "Salen arriba en el estilo Pliegue, con la ciudad del tiempo. Se quedan solo en la tablet.",
+        tr("Salen arriba en el estilo Pliegue, con la ciudad del tiempo. Se quedan solo en la tablet."),
         style = MaterialTheme.typography.bodySmall.copy(color = scheme.onSurfaceVariant), modifier = Modifier.padding(top = 6.dp),
     )
 }
@@ -409,8 +439,8 @@ private fun PermissionRow(title: String, subtitle: String, granted: Boolean, onR
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(subtitle, style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
         }
-        if (granted) Text("Activado", style = MaterialTheme.typography.labelLarge.copy(color = MaterialTheme.colorScheme.primary))
-        else FilledTonalButton(onClick = onRequest) { Text("Permitir") }
+        if (granted) Text(tr("Activado"), style = MaterialTheme.typography.labelLarge.copy(color = MaterialTheme.colorScheme.primary))
+        else FilledTonalButton(onClick = onRequest) { Text(tr("Permitir")) }
     }
 }
 
@@ -442,11 +472,11 @@ private fun WeatherPlacePicker(place: WeatherPlace?, emptyText: String, actions:
                 searching = true
                 message = null
                 results = try {
-                    actions.searchPlaces(query).also { if (it.isEmpty()) message = "No encontré «$query»" }
+                    actions.searchPlaces(query).also { if (it.isEmpty()) message = tr("No encontré «%s»", query) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    message = "Sin conexión. Prueba de nuevo."
+                    message = tr("Sin conexión. Prueba de nuevo.")
                     emptyList()
                 }
                 searching = false
@@ -457,18 +487,18 @@ private fun WeatherPlacePicker(place: WeatherPlace?, emptyText: String, actions:
         Icon(Icons.Rounded.LocationOn, null, tint = scheme.primary)
         Spacer(Modifier.width(10.dp))
         Text(place?.let { listOf(it.name, it.detail).filter(String::isNotBlank).joinToString(", ") } ?: emptyText, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        if (place != null) TextButton(onClick = { onSet(null) }) { Text("Quitar") }
+        if (place != null) TextButton(onClick = { onSet(null) }) { Text(tr("Quitar")) }
     }
     Spacer(Modifier.height(10.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = query, onValueChange = { query = it }, modifier = Modifier.weight(1f), singleLine = true,
-            placeholder = { Text("Ciudad") }, shape = RoundedCornerShape(16.dp),
+            placeholder = { Text(tr("Ciudad")) }, shape = RoundedCornerShape(16.dp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
         )
         Spacer(Modifier.width(10.dp))
         Button(onClick = search, enabled = query.isNotBlank() && !searching) {
-            if (searching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = scheme.onPrimary) else Text("Buscar")
+            if (searching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = scheme.onPrimary) else Text(tr("Buscar"))
         }
     }
     message?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(color = scheme.error), modifier = Modifier.padding(top = 8.dp)) }

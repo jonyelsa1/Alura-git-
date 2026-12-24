@@ -1,5 +1,6 @@
 package dev.lanzador.tablet.ui.common
 
+import dev.lanzador.tablet.data.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -174,7 +175,7 @@ fun Modifier.widgetClick(enabled: Boolean = true, onClickLabel: String? = null, 
     combinedClickable(
         enabled = enabled,
         onClickLabel = onClickLabel,
-        onLongClickLabel = "Cambiar estilo",
+        onLongClickLabel = tr("Cambiar estilo"),
         onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); longPress() },
         onClick = onClick,
     )

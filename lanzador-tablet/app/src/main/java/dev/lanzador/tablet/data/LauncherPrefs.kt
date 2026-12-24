@@ -88,9 +88,14 @@ class LauncherPrefs private constructor(context: Context) {
         sp.edit { putString(K_USAGE, next.entries.joinToString("\n") { "${it.key}\t${it.value}" }) }
     }
 
+    init {
+        I18n.lang = I18n.resolve(_settings.value.language)
+    }
+
     fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) {
         val next = transform(_settings.value)
         _settings.value = next
+        I18n.lang = I18n.resolve(next.language)
         sp.edit {
             putString("style", next.style.name)
             putBoolean("daily_rotation", next.dailyRotation)
@@ -105,6 +110,8 @@ class LauncherPrefs private constructor(context: Context) {
             putInt("pliegue_color", next.pliegueColor)
             putBoolean("pliegue_gestures", next.pliegueGestures)
             putString("music_app", next.musicApp)
+            putString("auto_place", next.autoPlace?.encode())
+            putString("language", next.language)
             putBoolean("first_run_done", next.firstRunDone)
         }
     }
@@ -197,6 +204,8 @@ class LauncherPrefs private constructor(context: Context) {
         pliegueColor = sp.getInt("pliegue_color", PLIEGUE_ORANGE),
         pliegueGestures = sp.getBoolean("pliegue_gestures", true),
         musicApp = sp.getString("music_app", null),
+        autoPlace = WeatherPlace.decode(sp.getString("auto_place", null)),
+        language = sp.getString("language", null),
         firstRunDone = sp.getBoolean("first_run_done", false),
     )
 

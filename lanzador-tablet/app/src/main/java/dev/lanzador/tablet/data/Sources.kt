@@ -78,7 +78,7 @@ object CalendarSource {
                     }
                     events += CalendarEvent(
                         id = c.getLong(0),
-                        title = c.getString(1)?.takeIf { it.isNotBlank() } ?: "(Sin título)",
+                        title = c.getString(1)?.takeIf { it.isNotBlank() } ?: tr("(Sin título)"),
                         begin = begin,
                         end = end,
                         allDay = allDay,
@@ -185,7 +185,7 @@ object DeviceSource {
         DeviceInfo(
             model = "${Build.MANUFACTURER}, ${Build.MODEL}".uppercase(),
             android = Build.VERSION.RELEASE,
-            cpu = listOf(soc.takeIf { it.isNotBlank() && it != Build.UNKNOWN }?.uppercase(), "$cores núcleos").filterNotNull().joinToString(" · "),
+            cpu = listOf(soc.takeIf { it.isNotBlank() && it != Build.UNKNOWN }?.uppercase(), tr("%s núcleos", cores)).filterNotNull().joinToString(" · "),
             ramUsedGb = (mem.totalMem - mem.availMem) / gb,
             ramTotalGb = mem.totalMem / gb,
             storageUsedGb = (fs.totalBytes - fs.availableBytes) / gb,

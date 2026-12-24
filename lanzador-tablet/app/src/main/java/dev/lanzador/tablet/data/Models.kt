@@ -37,18 +37,24 @@ data class AppEntry(
     val silhouette: ImageBitmap? = null,
 )
 
-enum class LauncherStyle(val label: String, val description: String) {
+enum class LauncherStyle(val label: String, private val es: String) {
     CRISTAL("Cristal", "Widgets transparentes sobre un fondo vivo"),
     EXPRESIVO("Expresivo", "Formas onduladas y colores pastel"),
     BENTO("Bento", "Bloques de cristal oscuro con acento ámbar"),
     ENFOQUE("Enfoque", "Negro, reloj de puntos y apps en lista"),
     PLIEGUE("Pliegue", "Cabecera negra doblada sobre fondo naranja"),
+    ;
+
+    val description: String get() = tr(es)
 }
 
-enum class WallpaperMode(val label: String) {
+enum class WallpaperMode(private val es: String) {
     STYLE("Del estilo"),
     PHOTO("Mi foto"),
     SYSTEM("Del sistema"),
+    ;
+
+    val label: String get() = tr(es)
 }
 
 @Immutable
@@ -94,6 +100,10 @@ data class LauncherSettings(
     val pliegueGestures: Boolean = true,
     /** App que abre el disco de la pestaña Música (clave de la app); nula = buscarla sola. */
     val musicApp: String? = null,
+    /** Último lugar hallado por la ubicación aproximada; se usa si no hay ciudad escrita a mano. */
+    val autoPlace: WeatherPlace? = null,
+    /** Idioma elegido en el panel del tema; nulo sigue al de Android. */
+    val language: String? = null,
     val firstRunDone: Boolean = false,
 ) {
     fun effectiveStyle(today: LocalDate = LocalDate.now()): LauncherStyle =
@@ -146,7 +156,8 @@ sealed interface WeatherUi {
     data object NotSet : WeatherUi
     data class Loading(val place: String) : WeatherUi
     data class Ready(val data: WeatherNow) : WeatherUi
-    data class Error(val place: String) : WeatherUi
+    /** [noLocation]: no se pudo saber dónde está la tablet (no es la red). */
+    data class Error(val place: String, val noLocation: Boolean = false) : WeatherUi
 }
 
 @Immutable
@@ -199,6 +210,9 @@ data class MediaInfo(
     /** SystemClock.elapsedRealtime() del momento en que se midió [positionMs]. */
     val positionAt: Long,
     val speed: Float,
+    val album: String = "",
+    /** Título de la siguiente canción de la cola, si la app la da. */
+    val next: String = "",
 )
 
 @Immutable

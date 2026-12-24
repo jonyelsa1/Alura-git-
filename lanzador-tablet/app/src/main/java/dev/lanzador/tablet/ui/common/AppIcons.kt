@@ -1,5 +1,6 @@
 package dev.lanzador.tablet.ui.common
 
+import dev.lanzador.tablet.data.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
@@ -86,8 +87,8 @@ fun AppTarget(
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = LocalIndication.current,
-                    onClickLabel = "Abrir ${app.label}",
-                    onLongClickLabel = "Opciones de ${app.label}",
+                    onClickLabel = tr("Abrir %s", app.label),
+                    onLongClickLabel = tr("Opciones de %s", app.label),
                     onClick = { actions.launch(app); onLaunched() },
                     onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); open = true },
                 ),
@@ -116,7 +117,7 @@ private fun AppMenu(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
         context.onReplace?.let { replace ->
-            MenuEntry("Cambiar por otra app", Icons.Rounded.SwapHoriz) { onDismiss(); replace() }
+            MenuEntry(tr("Cambiar por otra app"), Icons.Rounded.SwapHoriz) { onDismiss(); replace() }
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
         }
         shortcuts.forEach { s ->
@@ -124,23 +125,23 @@ private fun AppMenu(
         }
         if (shortcuts.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = 4.dp))
         MenuEntry(
-            if (isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
+            if (isFavorite) tr("Quitar de favoritos") else tr("Añadir a favoritos"),
             if (isFavorite) Icons.Rounded.StarBorder else Icons.Rounded.Star,
         ) { onDismiss(); actions.toggleFavorite(app) }
-        MenuEntry(if (isInDock) "Quitar del dock" else "Fijar en el dock", Icons.Rounded.PushPin) {
+        MenuEntry(if (isInDock) tr("Quitar del dock") else tr("Fijar en el dock"), Icons.Rounded.PushPin) {
             onDismiss(); actions.toggleDock(app)
         }
         val kind = context.kind
         if (kind != null && context.size > 1) {
             @Suppress("DEPRECATION")
-            if (context.index > 0) MenuEntry("Mover antes", Icons.Rounded.ChevronLeft) { onDismiss(); actions.move(kind, app, -1) }
+            if (context.index > 0) MenuEntry(tr("Mover antes"), Icons.Rounded.ChevronLeft) { onDismiss(); actions.move(kind, app, -1) }
             @Suppress("DEPRECATION")
-            if (context.index < context.size - 1) MenuEntry("Mover después", Icons.Rounded.ChevronRight) { onDismiss(); actions.move(kind, app, 1) }
+            if (context.index < context.size - 1) MenuEntry(tr("Mover después"), Icons.Rounded.ChevronRight) { onDismiss(); actions.move(kind, app, 1) }
         }
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
-        MenuEntry("Información de la app", Icons.Rounded.Info) { onDismiss(); actions.openAppInfo(app) }
-        if (kind == null) MenuEntry("Ocultar del cajón", Icons.Rounded.VisibilityOff) { onDismiss(); actions.setHidden(app, true) }
-        if (!app.isSystem) MenuEntry("Desinstalar", Icons.Rounded.Delete) { onDismiss(); actions.uninstall(app) }
+        MenuEntry(tr("Información de la app"), Icons.Rounded.Info) { onDismiss(); actions.openAppInfo(app) }
+        if (kind == null) MenuEntry(tr("Ocultar del cajón"), Icons.Rounded.VisibilityOff) { onDismiss(); actions.setHidden(app, true) }
+        if (!app.isSystem) MenuEntry(tr("Desinstalar"), Icons.Rounded.Delete) { onDismiss(); actions.uninstall(app) }
     }
 }
 

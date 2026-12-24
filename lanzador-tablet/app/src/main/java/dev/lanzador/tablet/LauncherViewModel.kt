@@ -1,5 +1,6 @@
 package dev.lanzador.tablet
 
+import dev.lanzador.tablet.data.I18n
 import android.app.AlarmManager
 import android.app.Application
 import android.app.NotificationManager
@@ -11,6 +12,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.camera2.CameraManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
@@ -30,7 +34,10 @@ import dev.lanzador.tablet.data.LauncherPrefs
 import dev.lanzador.tablet.data.NotificationHub
 import dev.lanzador.tablet.data.PhotoSource
 import dev.lanzador.tablet.data.PhotoUi
+import dev.lanzador.tablet.data.AutoLocation
 import dev.lanzador.tablet.data.WeatherClient
+import dev.lanzador.tablet.data.WeatherNow
+import dev.lanzador.tablet.data.WeatherPlace
 import dev.lanzador.tablet.data.WeatherUi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -52,6 +59,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private val _weather = MutableStateFlow<WeatherUi>(WeatherUi.NotSet)
     val weather: StateFlow<WeatherUi> = _weather.asStateFlow()
+
+    private val _locationAllowed = MutableStateFlow(false)
+    val locationAllowed: StateFlow<Boolean> = _locationAllowed.asStateFlow()
 
     private val _weather2 = MutableStateFlow<WeatherUi>(WeatherUi.NotSet)
     val weather2: StateFlow<WeatherUi> = _weather2.asStateFlow()
@@ -116,6 +126,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /**
+     * Al volver la conexión (o tenerla ya comprobada) se recarga lo que falló o caducó.
+     * Tras reiniciar, la primera petición suele salir antes de que haya red.
+     */
+    private val network = object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(net: Network, caps: NetworkCapabilities) {
+            if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                viewModelScope.launch {
+                    refreshWeather(force = false)
+                    refreshSecondWeather(force = false)
+                }
+            }
+        }
+    }
+
     init {
         repository.start()
 
@@ -139,6 +164,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             updateWallpaperHint(wm.getWallpaperColors(WallpaperManager.FLAG_SYSTEM))
         }
 
+        runCatching { application.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network) }
         viewModelScope.launch { repository.apps.collect { prefs.applyDefaultsIfNeeded(it) } }
         refreshWeather(force = true)
         viewModelScope.launch {
@@ -190,26 +216,51 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun refreshWeather(force: Boolean) {
-        val place = prefs.settings.value.weatherPlace
-        if (place == null) {
+        val settings = prefs.settings.value
+        val manual = settings.weatherPlace
+        val auto = manual == null && AutoLocation.allowed(app)
+        _locationAllowed.value = AutoLocation.allowed(app)
+        val known = manual ?: settings.autoPlace.takeIf { auto }
+        if (known == null && !auto) {
             weatherJob?.cancel()
             _weather.value = WeatherUi.NotSet
             return
         }
         val fresh = SystemClock.elapsedRealtime() - lastWeatherAt < WEATHER_TTL_MS
-        if (!force && (fresh || weatherJob?.isActive == true) && _weather.value !is WeatherUi.Error) return
+        val shown = _weather.value
+        if (!force && (weatherJob?.isActive == true || fresh && shown is WeatherUi.Ready && shown.data.place == known?.name)) return
         weatherJob?.cancel()
         weatherJob = viewModelScope.launch {
-            val previous = (_weather.value as? WeatherUi.Ready)?.takeIf { it.data.place == place.name }
-            if (previous == null) _weather.value = WeatherUi.Loading(place.name)
-            _weather.value = try {
-                WeatherUi.Ready(WeatherClient.current(place)).also { lastWeatherAt = SystemClock.elapsedRealtime() }
+            var place = known
+            val previous = (_weather.value as? WeatherUi.Ready)?.takeIf { it.data.place == place?.name }
+            if (previous == null) _weather.value = WeatherUi.Loading(place?.name.orEmpty())
+            if (auto) {
+                // La ciudad escrita a mano manda; sin ella, la de la ubicación aproximada.
+                val found = AutoLocation.find(app, settings.autoPlace, dev.lanzador.tablet.data.I18n.locale)
+                if (found != null && found != settings.autoPlace) prefs.updateSettings { it.copy(autoPlace = found) }
+                place = found ?: place
+            }
+            if (place == null) {
+                _weather.value = WeatherUi.Error("", noLocation = true)
+                return@launch
+            }
+            _weather.value = fetch(place)?.let { WeatherUi.Ready(it).also { lastWeatherAt = SystemClock.elapsedRealtime() } }
+                ?: previous?.takeIf { it.data.place == place.name } ?: WeatherUi.Error(place.name)
+        }
+    }
+
+    /** Hasta tres intentos (la red puede tardar unos segundos en responder tras encender la tablet). */
+    private suspend fun fetch(place: WeatherPlace): WeatherNow? {
+        repeat(3) { n ->
+            if (n > 0) kotlinx.coroutines.delay(1_500L * n)
+            try {
+                return WeatherClient.current(place)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                previous ?: WeatherUi.Error(place.name)
+            } catch (_: Exception) {
             }
         }
+        return null
     }
 
     /** El tiempo del segundo lugar, con la misma caducidad que el principal. */
@@ -221,18 +272,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             return
         }
         val fresh = SystemClock.elapsedRealtime() - lastWeather2At < WEATHER_TTL_MS
-        if (!force && (fresh || weather2Job?.isActive == true) && _weather2.value !is WeatherUi.Error) return
+        val shown = _weather2.value
+        if (!force && (weather2Job?.isActive == true || fresh && shown is WeatherUi.Ready && shown.data.place == place.name)) return
         weather2Job?.cancel()
         weather2Job = viewModelScope.launch {
             val previous = (_weather2.value as? WeatherUi.Ready)?.takeIf { it.data.place == place.name }
             if (previous == null) _weather2.value = WeatherUi.Loading(place.name)
-            _weather2.value = try {
-                WeatherUi.Ready(WeatherClient.current(place)).also { lastWeather2At = SystemClock.elapsedRealtime() }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                previous ?: WeatherUi.Error(place.name)
-            }
+            _weather2.value = fetch(place)?.let { WeatherUi.Ready(it).also { lastWeather2At = SystemClock.elapsedRealtime() } }
+                ?: previous ?: WeatherUi.Error(place.name)
         }
     }
 
@@ -250,6 +297,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         runCatching { app.unregisterReceiver(receiver) }
         runCatching { app.getSystemService(CameraManager::class.java).unregisterTorchCallback(torchCallback) }
         runCatching { WallpaperManager.getInstance(app).removeOnColorsChangedListener(wallpaperListener) }
+        runCatching { app.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network) }
     }
 
     private companion object {

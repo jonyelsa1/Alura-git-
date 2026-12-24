@@ -1,5 +1,6 @@
 package dev.lanzador.tablet
 
+import dev.lanzador.tablet.data.tr
 import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.app.SearchManager
@@ -9,6 +10,8 @@ import android.content.ContentUris
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
+import android.media.AudioManager
+import android.view.KeyEvent
 import android.net.Uri
 import android.os.Build
 import android.provider.AlarmClock
@@ -16,6 +19,7 @@ import android.provider.CalendarContract
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.widget.Toast
+import dev.lanzador.tablet.data.AutoLocation
 import dev.lanzador.tablet.data.MusicApps
 import dev.lanzador.tablet.data.AppEntry
 import dev.lanzador.tablet.data.AppListKind
@@ -47,7 +51,7 @@ class DeviceActions(
     private val prefs get() = vm.prefs
 
     override fun launch(app: AppEntry) {
-        if (repo.launch(app)) prefs.recordLaunch(app.key) else toast("No se pudo abrir ${app.label}")
+        if (repo.launch(app)) prefs.recordLaunch(app.key) else toast(tr("No se pudo abrir %s", app.label))
     }
 
     override fun toggleFavorite(app: AppEntry) = prefs.toggle(AppListKind.FAVORITES, app.key)
@@ -76,7 +80,7 @@ class DeviceActions(
     override fun setHidden(app: AppEntry, hidden: Boolean) = prefs.setHidden(app.key, hidden)
 
     override fun openAppInfo(app: AppEntry) {
-        if (!repo.openAppInfo(app)) toast("No se pudo abrir la información de la app")
+        if (!repo.openAppInfo(app)) toast(tr("No se pudo abrir la información de la app"))
     }
 
     override fun uninstall(app: AppEntry) {
@@ -88,7 +92,7 @@ class DeviceActions(
 
     override fun startShortcut(item: ShortcutItem) {
         val info = item.handle as? ShortcutInfo ?: return
-        if (!repo.startShortcut(info)) toast("No se pudo abrir el acceso directo")
+        if (!repo.startShortcut(info)) toast(tr("No se pudo abrir el acceso directo"))
     }
 
     override fun webSearch(query: String) {
@@ -122,7 +126,7 @@ class DeviceActions(
             nm.setInterruptionFilter(if (on) NotificationManager.INTERRUPTION_FILTER_ALL else NotificationManager.INTERRUPTION_FILTER_PRIORITY)
             vm.refreshDevice()
         } else {
-            toast("Permite a Lanzador controlar «No molestar»")
+            toast(tr("Permite a Lanzador controlar «No molestar»"))
             start(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
         }
     }
@@ -140,12 +144,22 @@ class DeviceActions(
     override suspend fun searchPlaces(query: String): List<WeatherPlace> = WeatherClient.searchPlaces(query)
 
     override fun refreshWeather() {
+        // Sin ubicación activada no hay población automática: se abre su ajuste.
+        if (prefs.settings.value.weatherPlace == null && AutoLocation.allowed(activity) && !AutoLocation.enabled(activity)) {
+            start(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            return
+        }
         vm.refreshWeather(force = true)
         vm.refreshSecondWeather(force = true)
     }
 
+    override fun useLocation() {
+        prefs.updateSettings { it.copy(weatherPlace = null) }
+        if (!AutoLocation.allowed(activity)) activity.requestLocation() else refreshWeather()
+    }
+
     override fun openWallpaperPicker() {
-        start(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Elegir fondo de pantalla"))
+        start(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), tr("Elegir fondo de pantalla")))
     }
 
     override fun openDefaultLauncherSettings() {
@@ -164,9 +178,10 @@ class DeviceActions(
         when (permission) {
             Permission.CALENDAR -> activity.requestCalendar()
             Permission.PHOTOS -> activity.requestPhotos()
+            Permission.LOCATION -> activity.requestLocation()
             Permission.NOTIFICATIONS_ACCESS -> if (!BuildConfig.NOTIFICACIONES) openMusicApp() else {
                 val component = ComponentName(activity, NotificationService::class.java)
-                toast("Activa «Lanzador». Si sale bloqueado: Info de la app ▸ ⋮ ▸ Permitir ajustes restringidos")
+                toast(tr("Activa «Lanzador». Si sale bloqueado: Info de la app ▸ ⋮ ▸ Permitir ajustes restringidos"))
                 val detail = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
                         .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component.flattenToString())
@@ -240,19 +255,33 @@ class DeviceActions(
         when {
             launch != null -> start(launch)
             selector.resolveActivity(pm) != null -> start(selector)
-            else -> toast("No encuentro una app de música. En el estilo Pliegue puedes elegirla en la pestaña Música.")
+            else -> toast(tr("No encuentro una app de música. En el estilo Pliegue puedes elegirla en la pestaña Música."))
         }
     }
 
-    override fun mediaPlayPause() = NotificationHub.playPause()
-    override fun mediaNext() = NotificationHub.next()
-    override fun mediaPrevious() = NotificationHub.previous()
+    // Con acceso se manda a la app que suena; sin él (versión ligera) valen las teclas multimedia.
+    override fun mediaPlayPause() = if (NotificationHub.hasController) NotificationHub.playPause() else mediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+    override fun mediaNext() = if (NotificationHub.hasController) NotificationHub.next() else mediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+    override fun mediaPrevious() = if (NotificationHub.hasController) NotificationHub.previous() else mediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+    override fun mediaSeek(positionMs: Long) = NotificationHub.seekTo(positionMs)
+
+    override fun volume(up: Boolean) {
+        activity.getSystemService(AudioManager::class.java)?.adjustStreamVolume(
+            AudioManager.STREAM_MUSIC, if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI,
+        )
+    }
+
+    private fun mediaKey(code: Int) {
+        val audio = activity.getSystemService(AudioManager::class.java) ?: return
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+    }
 
     override fun addTask(text: String) = prefs.addTask(text)
     override fun toggleTask(task: TaskItem) = prefs.toggleTask(task.id)
     override fun deleteTask(task: TaskItem) {
         prefs.deleteTask(task.id)
-        toast("Tarea borrada")
+        toast(tr("Tarea borrada"))
     }
 
     override fun timerStart() {
@@ -278,7 +307,7 @@ class DeviceActions(
             } catch (_: SecurityException) {
             }
         }
-        toast("Esta tablet no tiene esa pantalla")
+        toast(tr("Esta tablet no tiene esa pantalla"))
     }
 
     private fun toast(text: String) = Toast.makeText(activity, text, Toast.LENGTH_LONG).show()

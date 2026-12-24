@@ -100,15 +100,15 @@ object FocusTimer {
         ) return
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Temporizador de enfoque", NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CHANNEL, tr("Temporizador de enfoque"), NotificationManager.IMPORTANCE_HIGH),
         )
         val open = PendingIntent.getActivity(
             context, 1, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_temporizador)
-            .setContentTitle("Tiempo de enfoque terminado")
-            .setContentText("Buen trabajo. Toca para volver al inicio.")
+            .setContentTitle(tr("Tiempo de enfoque terminado"))
+            .setContentText(tr("Buen trabajo. Toca para volver al inicio."))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
