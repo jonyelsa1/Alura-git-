@@ -1,5 +1,7 @@
 package dev.lanzador.tablet
 
+import dev.lanzador.tablet.data.LauncherPrefs
+import dev.lanzador.tablet.data.I18n
 import dev.lanzador.tablet.data.tr
 import android.Manifest
 import android.content.Intent
@@ -65,6 +67,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Android pone un velo detrás de los botones para que se vean; el launcher no lo necesita.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
+        // El idioma, antes del primer dibujo: si se fija durante él, la primera pantalla mezcla idiomas.
+        // Se repite en cada creación para seguir a Android cuando cambia su idioma.
+        I18n.lang = I18n.resolve(LauncherPrefs.get(this).settings.value.language)
         setContent { CompositionLocalProvider(LocalWidgetHub provides widgets) { LauncherRoot(viewModel) } }
     }
 

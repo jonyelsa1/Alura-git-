@@ -213,7 +213,10 @@ data class MediaInfo(
     val album: String = "",
     /** Título de la siguiente canción de la cola, si la app la da. */
     val next: String = "",
-)
+) {
+    /** Clave de la canción para su puntuación propia: título y artista, como en el móvil. */
+    val songKey: String get() = "$title|$artist"
+}
 
 @Immutable
 data class NotifSummary(val packageName: String, val count: Int, val title: String?, val text: String?)

@@ -37,6 +37,7 @@ fun LauncherRoot(vm: LauncherViewModel) {
     val darkText by vm.darkTextOnWallpaper.collectAsStateWithLifecycle()
     val homePresses by vm.homePresses.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
+    val ratings by vm.prefs.ratings.collectAsStateWithLifecycle()
 
     val activity = LocalContext.current as MainActivity
     val actions = remember(activity, vm) { DeviceActions(activity, vm) }
@@ -67,6 +68,7 @@ fun LauncherRoot(vm: LauncherViewModel) {
         deviceInfo = deviceInfo,
         weather2 = weather2,
         locationAllowed = locationAllowed,
+        ratings = ratings,
     )
     LauncherScreen(state = state, actions = actions)
 }

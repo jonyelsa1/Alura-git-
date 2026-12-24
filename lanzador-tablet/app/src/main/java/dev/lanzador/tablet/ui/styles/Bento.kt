@@ -282,7 +282,7 @@ private fun Weather(state: HomeState, actions: LauncherActions, nav: HomeNav, mo
                 TempChart(w.data.hourly.take(9).map { it.temperature }, w.data.hourly.take(9).map { it.hour }, Modifier.weight(1f).fillMaxHeight())
             }
             WeatherUi.NotSet -> Column { Kicker("Tiempo", Icons.Rounded.LocationOn); Text("Toca para elegir tu ciudad", style = b(16.sp, 600), modifier = Modifier.padding(top = 12.dp)) }
-            is WeatherUi.Loading -> Column { Kicker(w.place, Icons.Rounded.LocationOn); Text("Cargando…", style = b(16.sp, 600), modifier = Modifier.padding(top = 12.dp)) }
+            is WeatherUi.Loading -> Column { Kicker(w.place.ifBlank { "Tu ubicación" }, Icons.Rounded.LocationOn); Text("Cargando…", style = b(16.sp, 600), modifier = Modifier.padding(top = 12.dp)) }
             is WeatherUi.Error -> Column { Kicker(w.place, Icons.Rounded.LocationOn); Text("Sin datos · toca para reintentar", style = b(16.sp, 600), modifier = Modifier.padding(top = 12.dp)) }
         }
     }

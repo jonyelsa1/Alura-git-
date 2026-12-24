@@ -95,6 +95,7 @@ private class Recorder : LauncherActions {
     var seekedTo: Long? = null
     override fun mediaSeek(positionMs: Long) { calls += "mediaSeek"; seekedTo = positionMs }
     override fun volume(up: Boolean) { calls += if (up) "volume+" else "volume-" }
+    override fun rateSong(stars: Int) { calls += "rate:$stars" }
     var replaced: Pair<Int, String>? = null
     override fun replaceFavorite(slot: Int, app: AppEntry) { calls += "replaceFavorite"; replaced = slot to app.label }
     override fun timerStart() { calls += "timerStart" }
@@ -480,6 +481,29 @@ class BehaviorTest {
         compose.onNode(clickLabel("Bajar el volumen")).performClick()
         compose.onNode(clickLabel("Siguiente")).performClick()
         assertEquals(listOf("mediaSeek", "volume+", "volume-", "mediaNext"), rec.calls)
+    }
+
+    @Test
+    fun pliegue_musica_estrellas() {
+        val rec = Recorder()
+        val media = MediaInfo("demo.music", "Clair de lune", "Claude Debussy", null, false, 300_000, 60_000, 0L, 1f)
+        compose.setContent {
+            CompositionLocalProvider(LocalFixedTime provides LocalDateTime.of(2026, 11, 21, 10, 5), LocalPliegueTab provides PliegueTab.MUSICA) {
+                LauncherScreen(state(LauncherStyle.PLIEGUE).copy(media = media, notificationAccess = true, rating = 2), rec, backdropOverride = Backdrop.None)
+            }
+        }
+        compose.onNode(clickLabel("4 de 5 estrellas")).performClick()
+        compose.onNode(clickLabel("Quitar una estrella")).performClick()
+        compose.onNode(clickLabel("Añadir una estrella")).performClick()
+        assertEquals(listOf("rate:4", "rate:1", "rate:3"), rec.calls)
+        // La clave de la nota es título y artista, como en el móvil.
+        assertEquals("Clair de lune|Claude Debussy", media.songKey)
+        val state = dev.lanzador.tablet.ui.buildHomeState(
+            emptyList(), emptyList(), emptyList(), emptySet(), emptyMap(), LauncherSettings(), LauncherStyle.PLIEGUE, WeatherUi.NotSet, null, null,
+            CalendarUi.NoPermission, media, emptyMap(), true, PhotoUi.NoPermission, dev.lanzador.tablet.data.DeviceToggles(), emptyList(), dev.lanzador.tablet.data.TimerState(0, 0, 0), false, 0, false,
+            ratings = mapOf("Clair de lune|Claude Debussy" to 5),
+        )
+        assertEquals(5, state.rating)
     }
 
     @Test

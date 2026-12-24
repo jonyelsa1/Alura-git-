@@ -1,6 +1,6 @@
 # Pliegue: funciones del móvil y de la tablet
 
-Versión del móvil: **1.9** (24/12/2026). Versión de la tablet: **3.0** (24/12/2026). Imagen de todas las páginas: `hoja.png`. Cada página a tamaño real: carpeta `paginas/`.
+Versión del móvil: **1.9** (24/12/2026). Versión de la tablet: **3.1** (24/12/2026). Imagen de todas las páginas: `hoja.png`. Cada página a tamaño real: carpeta `paginas/`.
 
 Esta lista es la referencia común para las dos versiones.
 
@@ -15,31 +15,31 @@ Esta lista es la referencia común para las dos versiones.
 |---|---|---|---|---|
 | 1 | General | Es una pantalla de inicio de Android y se ofrece para ponerla como predeterminada | sí | sí |
 | 2 | General | Cabecera negra con la esquina doblada; al cambiar de página, los elementos entran escalonados | sí | parcial: la esquina doblada sí; los elementos no entran escalonados |
-| 3 | General | Barra inferior con cinco pestañas: Inicio, Calendario, Música, Tiempo y Widgets | sí | ? hecho en 3.0; falta probarlo en la tablet |
-| 4 | General | Pulsar inicio o atrás devuelve a la primera página | sí | ? inicio ya volvía; atrás vuelve desde 3.0; falta probarlo en la tablet |
+| 3 | General | Barra inferior con cinco pestañas: Inicio, Calendario, Música, Tiempo y Widgets | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12) |
+| 4 | General | Pulsar inicio o atrás devuelve a la primera página | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12) |
 | 5 | Inicio | Saludo según la hora, foto y nombre que se cambian al tocarlos | sí | ? visto en la tablet (revisión del 24/12); tocar abre Ajustes ▸ Tu perfil, sin comprobar |
-| 6 | Inicio | Población: automática por ubicación aproximada o escrita a mano al tocarla (vacía vuelve a automática) | sí | ? hecho en 3.0: automática con «Usar mi ubicación» o a mano en Ajustes ▸ Tiempo (no tocando la población); falta probarlo en la tablet |
+| 6 | Inicio | Población: automática por ubicación aproximada o escrita a mano al tocarla (vacía vuelve a automática) | sí | sí, distinto (3.0, probado en emulador por la sesión del móvil, 24/12): la automática; a mano se escribe en Ajustes ▸ Tiempo, no tocando la población |
 | 7 | Inicio | Fecha (abre Calendario) y reloj (abre las alarmas) | sí | ? visto en la tablet; tocar no se ha comprobado |
 | 8 | Inicio | Ficha del aparato: modelo, Android, CPU, RAM, almacenamiento y batería, al día cada 3 s | sí | parcial: visto en la tablet; se actualiza al volver a Inicio y con cada cambio del sistema, no cada 3 s |
 | 9 | Inicio | Nueve cuadros de apps y uno para ver todas; mantener pulsado un cuadro cambia su app | sí | sí, distinto: once cuadros; mantener pulsado abre un menú con «Cambiar por otra app» |
-| 10 | Inicio | Iconos en silueta blanca sobre negro, con el número de avisos pendientes | sí | ? siluetas vistas en la tablet; el número de avisos (solo versión completa) sin comprobar |
+| 10 | Inicio | Iconos en silueta blanca sobre negro, con el número de avisos pendientes | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12) |
 | 11 | Apps | Todas las apps, con buscador que ignora las tildes; Intro abre la primera; mantener pulsada una abre su ficha | sí | sí, distinto: Intro busca en la web; mantener pulsada una app abre un menú con su ficha |
-| 12 | Apps | Se abre desde el décimo cuadro o deslizando hacia arriba en Inicio | sí | ? hecho; deslizar hacia arriba sin comprobar en la tablet |
+| 12 | Apps | Se abre desde el décimo cuadro o deslizando hacia arriba en Inicio | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12) |
 | 13 | Calendario | Mes con flechas; tocar un día lo abre en la app de calendario; tocar el mes vuelve al actual | sí | sí, distinto: tocar un día enseña sus eventos en la tablet; tocar el mes abre la app de calendario en ese mes |
 | 14 | Calendario | Primer evento arriba y próximos eventos de dos en dos | sí | sí |
 | 15 | Música | Lo que suena en cualquier app: título, artista, álbum, carátula y siguiente canción | sí | ? álbum y siguiente canción nuevos en 3.0; la siguiente solo sale si la app de música publica su cola |
-| 16 | Música | Disco que gira con la música y brazo que baja al sonar | sí | ? hecho (disco y brazo); con música sonando sin comprobar |
-| 17 | Música | Pausa, anterior, siguiente, volumen y barra de progreso que se puede arrastrar | sí | ? hecho en 3.0; falta probarlo en la tablet |
-| 18 | Música | Puntuación propia de 0 a 5 estrellas por canción | sí | no |
+| 16 | Música | Disco que gira con la música y brazo que baja al sonar | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12) |
+| 17 | Música | Pausa, anterior, siguiente, volumen y barra de progreso que se puede arrastrar | sí | ? pausa, volumen y barra probados en emulador por la sesión del móvil (3.0); anterior y siguiente sin comprobar |
+| 18 | Música | Puntuación propia de 0 a 5 estrellas por canción | sí | ? hecho en 3.1: menos, cinco estrellas y más, encima de la barra; la nota se guarda por título y artista; falta probarlo en la tablet |
 | 19 | Tiempo | Temperatura, sensación, máxima y mínima, humedad, viento y cielo | sí | sí |
-| 20 | Tiempo | Mapamundi con la posición, y previsión de los seis días siguientes de dos en dos | sí | ? mapamundi visto en la tablet; los seis días son nuevos en 3.0 |
-| 21 | Tiempo | **Segunda ciudad** opcional: se turna con la primera cada 6 segundos, empezando siempre por la primera | sí | ? hecho en 3.0; falta probarlo en la tablet |
-| 22 | Widgets | Página para colocar widgets de otras apps: se elige la app y después el widget | sí | ? hecho en 3.0; falta probarlo en la tablet |
-| 23 | Widgets | Mantener pulsado un widget: subir, bajar, ancho o medio ancho, encoger, estirar y quitar | sí | ? hecho en 3.0; falta probarlo en la tablet |
-| 24 | Widgets | Widget del tiempo propio, que se adapta al tamaño y también alterna las dos ciudades | sí | ? hecho en 3.0; falta probarlo en la tablet |
+| 20 | Tiempo | Mapamundi con la posición, y previsión de los seis días siguientes de dos en dos | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12) |
+| 21 | Tiempo | **Segunda ciudad** opcional: se turna con la primera cada 6 segundos, empezando siempre por la primera | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12); en 3.1 el mapa y los títulos ya no se desvanecen y la cruz viaja de una ciudad a otra (sin probar en la tablet) |
+| 22 | Widgets | Página para colocar widgets de otras apps: se elige la app y después el widget | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12) |
+| 23 | Widgets | Mantener pulsado un widget: subir, bajar, ancho o medio ancho, encoger, estirar y quitar | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12) |
+| 24 | Widgets | Widget del tiempo propio, que se adapta al tamaño y también alterna las dos ciudades | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12) |
 | 25 | Ajustes | Ocho colores de tema | sí | sí |
 | 26 | Ajustes | Hueco para la barra de navegación, encendido o apagado | sí | sí |
-| 27 | Ajustes | Siete idiomas: inglés, indonesio, español, portugués, italiano, francés y alemán | sí | ? hecho en 3.0 en Pliegue, cajón, ajustes y avisos; los estilos Cristal, Expresivo, Bento y Enfoque siguen en español |
+| 27 | Ajustes | Siete idiomas: inglés, indonesio, español, portugués, italiano, francés y alemán | sí | ? hecho en Pliegue, cajón, ajustes y avisos; en 3.1 el idioma se fija antes de la primera pantalla; Cristal, Expresivo, Bento y Enfoque siguen en español |
 | 28 | Gestos | Desde abajo: inicio. Desde abajo y dejando el dedo quieto: recientes. Desde un lado: atrás | sí | no: la tablet conserva los botones de Android |
 | 29 | Gestos | Aviso para recuperar los botones si no hay ni botones ni gestos | parcial: hecho, pero nunca visto en un móvil real | no: la tablet conserva los botones de Android |
 
@@ -126,3 +126,7 @@ El tiempo sale de Open-Meteo, sin cuenta ni clave.
 | 24/12/2026 | 3.0 | Tablet | Siete idiomas, con banderas en «Ajustes del tema» y en Ajustes |
 | 24/12/2026 | 3.0 | Tablet | Arreglo de «Cargando la previsión…»: tres intentos, aviso con «Reintentar» y recarga sola al volver la conexión |
 | 24/12/2026 | 3.0 | Tablet | Atrás vuelve a Inicio (antes solo el botón de inicio) |
+| 24/12/2026 | 3.1 | Tablet | Cambio de ciudad en Tiempo como en el móvil: el mapa, los títulos y las líneas se quedan; la cruz viaja en 640 ms; solo se desvanecen el tiempo actual, el lugar, LON/LAT y las tarjetas |
+| 24/12/2026 | 3.1 | Tablet | Música: puntuación propia de 0 a 5 estrellas por canción |
+| 24/12/2026 | 3.1 | Tablet | Primer arranque con Android en otro idioma: el idioma se fija antes de la primera pantalla |
+| 24/12/2026 | 3.1 | Tablet | Sin ciudad todavía, Cristal, Bento y Enfoque dicen «Buscando dónde estás…» en vez de dejar el nombre vacío |

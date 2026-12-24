@@ -52,6 +52,8 @@ data class HomeState(
     val loadingApps: Boolean = false,
     /** Permiso de ubicación aproximada concedido (población automática). */
     val locationAllowed: Boolean = false,
+    /** Estrellas que le has puesto a la canción que suena (0 a 5). */
+    val rating: Int = 0,
 ) {
     /** Ciudad del tiempo: la escrita a mano o, sin ella, la de la ubicación. */
     val place: WeatherPlace? get() = settings.weatherPlace ?: settings.autoPlace.takeIf { locationAllowed }
@@ -91,6 +93,7 @@ fun buildHomeState(
     deviceInfo: dev.lanzador.tablet.data.DeviceInfo = dev.lanzador.tablet.data.DeviceInfo(),
     weather2: WeatherUi = WeatherUi.NotSet,
     locationAllowed: Boolean = false,
+    ratings: Map<String, Int> = emptyMap(),
 ): HomeState {
     val byKey = apps.associateBy { it.key }
     val visible = apps.filter { it.key !in hiddenKeys }
@@ -127,6 +130,7 @@ fun buildHomeState(
         deviceInfo = deviceInfo,
         weather2 = weather2,
         locationAllowed = locationAllowed,
+        rating = media?.let { ratings[it.songKey] } ?: 0,
     )
 }
 
@@ -197,6 +201,9 @@ interface LauncherActions {
     fun mediaSeek(positionMs: Long) {}
     /** Sube o baja el volumen de la música. */
     fun volume(up: Boolean) {}
+
+    /** Puntuación propia de la canción que suena, de 0 a 5 estrellas. */
+    fun rateSong(stars: Int) {}
     fun addTask(text: String) {}
     fun toggleTask(task: TaskItem) {}
     fun deleteTask(task: TaskItem) {}

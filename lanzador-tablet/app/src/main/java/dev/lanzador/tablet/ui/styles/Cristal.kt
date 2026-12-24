@@ -272,8 +272,8 @@ private fun WeatherGlass(state: HomeState, actions: LauncherActions, nav: HomeNa
                     }
                 }
             }
-            is WeatherUi.Loading -> CenterNote("Cargando el tiempo de ${weather.place}…")
-            is WeatherUi.Error -> CenterNote("Sin datos del tiempo de ${weather.place}\nToca para reintentar")
+            is WeatherUi.Loading -> CenterNote(if (weather.place.isBlank()) "Buscando dónde estás…" else "Cargando el tiempo de ${weather.place}…")
+            is WeatherUi.Error -> CenterNote(if (weather.noLocation) "No encuentro tu ubicación\nToca para reintentar" else "Sin datos del tiempo de ${weather.place}\nToca para reintentar")
             WeatherUi.NotSet -> CenterNote("El tiempo\nToca para elegir tu ciudad")
         }
     }

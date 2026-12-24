@@ -132,6 +132,9 @@ class ScreenshotTest {
     @Test fun pliegueTiempoAleman() = shot("pliegue-tiempo-aleman", LauncherStyle.PLIEGUE, tab = PliegueTab.TIEMPO, lang = "de")
     @Test fun pliegueWidgetsIndonesio() = shot("pliegue-widgets-indonesio", LauncherStyle.PLIEGUE, tab = PliegueTab.WIDGETS, widgets = sampleWidgets(), lang = "id")
 
+    /** A mitad del cambio de ciudad: el mapa y los títulos siguen; la cruz va de camino y lo demás vuelve a aparecer. */
+    @Test fun pliegueTiempoCambio() = shot("pliegue-tiempo-cambio", LauncherStyle.PLIEGUE, tab = PliegueTab.TIEMPO, advanceMs = 6_480, freeze = true)
+
     @Test fun pliegueTiempoSegunda() = shot("pliegue-tiempo-segunda", LauncherStyle.PLIEGUE, tab = PliegueTab.TIEMPO, advanceMs = 7_000)
     @Test fun pliegueElegirApp() = shot("pliegue-elegir-app", LauncherStyle.PLIEGUE, picking = 1)
     @Test fun pliegueCalendarioDia() = shot("pliegue-calendario-dia", LauncherStyle.PLIEGUE, tab = PliegueTab.CALENDARIO, day = time.toLocalDate().plusDays(4))
@@ -165,8 +168,10 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "es-rES-w800dp-h1280dp-port-hdpi")
     fun expresivoVertical() = shot("expresivo-vertical", LauncherStyle.EXPRESIVO, w = 1200, h = 1920)
 
-    private fun shot(name: String, style: LauncherStyle, overlay: Overlay = Overlay.NONE, w: Int = 1920, h: Int = 1200, tab: PliegueTab = PliegueTab.INICIO, picking: Int? = null, theme: Boolean = false, color: Int? = null, day: java.time.LocalDate? = null, advanceMs: Long = 0, widgets: WidgetHub? = null, lang: String = "es") {
+    private fun shot(name: String, style: LauncherStyle, overlay: Overlay = Overlay.NONE, w: Int = 1920, h: Int = 1200, tab: PliegueTab = PliegueTab.INICIO, picking: Int? = null, theme: Boolean = false, color: Int? = null, day: java.time.LocalDate? = null, advanceMs: Long = 0, widgets: WidgetHub? = null, lang: String = "es", freeze: Boolean = false) {
         I18n.lang = lang
+        // Congelado, el reloj no corre solo hasta el final de las animaciones: se ve el instante pedido.
+        if (freeze) compose.mainClock.autoAdvance = false
         val base = sampleState(style)
         val state = if (color == null) base else base.copy(settings = base.settings.copy(pliegueColor = color))
         val backdrop = makeBackdrop(style, WallpaperMode.STYLE, null, IntSize(w, h), 1.5f)
@@ -177,7 +182,7 @@ class ScreenshotTest {
         }
         if (advanceMs > 0) {
             compose.mainClock.advanceTimeBy(advanceMs)
-            compose.waitForIdle()
+            if (!freeze) compose.waitForIdle()
         }
         compose.onRoot().captureRoboImage(File(out, "$name.png").path)
     }
@@ -257,6 +262,7 @@ class ScreenshotTest {
                 monthSample(),
             ),
             media = MediaInfo(pkg("Música"), "Clair de lune", "Claude Debussy", albumArt().asImageBitmap(), true, 302_000, 134_000, SystemClock.elapsedRealtime(), 0f, album = "Suite bergamasque", next = "Rêverie"),
+            ratings = mapOf("Clair de lune|Claude Debussy" to 4),
             notifications = mapOf(pkg("WhatsApp") to NotifSummary(pkg("WhatsApp"), 2, "Marta", "¿Quedamos mañana a las 10?"), pkg("Gmail") to NotifSummary(pkg("Gmail"), 3, "Banco", "Tu extracto de noviembre")),
             notificationAccess = true,
             photos = PhotoUi.Ready("Hace un año", "21 de noviembre de 2025 · 14 fotos", landscapePhoto().asImageBitmap(), Uri.EMPTY),

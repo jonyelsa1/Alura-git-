@@ -271,6 +271,11 @@ class DeviceActions(
         )
     }
 
+    override fun rateSong(stars: Int) {
+        val song = NotificationHub.media.value ?: return
+        prefs.rate(song.songKey, stars)
+    }
+
     private fun mediaKey(code: Int) {
         val audio = activity.getSystemService(AudioManager::class.java) ?: return
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))

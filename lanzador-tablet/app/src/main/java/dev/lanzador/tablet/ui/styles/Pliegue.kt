@@ -1,5 +1,11 @@
 package dev.lanzador.tablet.ui.styles
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.material.icons.rounded.AddCircleOutline
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.animation.core.animateFloatAsState
 import dev.lanzador.tablet.ui.common.noAbbrevDots
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.animation.core.animateDpAsState
@@ -1469,6 +1475,10 @@ private fun Musica(state: HomeState, actions: LauncherActions, landscape: Boolea
     val controls = @Composable { mod: Modifier ->
         Column(mod, horizontalAlignment = Alignment.CenterHorizontally) {
             if (media != null) {
+                if (media.title.isNotBlank()) {
+                    Stars(state.rating, actions::rateSong)
+                    Spacer(Modifier.height(14.dp))
+                }
                 Progress(media, actions::mediaSeek)
                 Spacer(Modifier.height(18.dp))
                 buttons()
@@ -1517,6 +1527,30 @@ private fun Musica(state: HomeState, actions: LauncherActions, landscape: Boolea
             Spacer(Modifier.height(36.dp))
             controls(Modifier.fillMaxWidth())
         }
+    }
+}
+
+/** Puntuación propia de la canción: menos, cinco estrellas y más. Tocar una estrella pone esa nota. */
+@Composable
+private fun Stars(rating: Int, rate: (Int) -> Unit) {
+    Row(
+        Modifier.semantics(mergeDescendants = false) { stateDescription = tr("%s de 5 estrellas", rating) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StarButton(Icons.Rounded.RemoveCircleOutline, tr("Quitar una estrella"), Ink.copy(alpha = 0.75f), 30.dp) { rate(rating - 1) }
+        Spacer(Modifier.width(6.dp))
+        for (n in 1..5) {
+            StarButton(if (n <= rating) Icons.Rounded.Star else Icons.Rounded.StarBorder, tr("%s de 5 estrellas", n), if (n <= rating) Black else Ink.copy(alpha = 0.75f), 34.dp) { rate(n) }
+        }
+        Spacer(Modifier.width(6.dp))
+        StarButton(Icons.Rounded.AddCircleOutline, tr("Añadir una estrella"), Ink.copy(alpha = 0.75f), 30.dp) { rate(rating + 1) }
+    }
+}
+
+@Composable
+private fun StarButton(icon: ImageVector, label: String, tint: Color, size: Dp, onClick: () -> Unit) {
+    Box(Modifier.size(48.dp).clip(CircleShape).widgetClick(onClickLabel = label, onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, label, Modifier.size(size), tint = tint)
     }
 }
 
@@ -1647,17 +1681,19 @@ private fun Tiempo(state: HomeState, actions: LauncherActions, nav: HomeNav, lan
     val (place, w, isSecond) = shown(state, turn)
     val other = if (isSecond) state.place else secondPlace
     val days = @Composable { mod: Modifier ->
-        Column(mod.graphicsLayer { alpha = turn.alpha() }) {
+        Column(mod) {
             SectionTitle(tr("Previsión del tiempo"))
             Spacer(Modifier.height(12.dp))
-            when (w) {
-                is WeatherUi.Ready -> DayGrid(w.data.daily.drop(1).take(6))
-                is WeatherUi.Error -> Text(tr("Sin datos de %s.", w.place), style = m(18.sp, 600))
-                else -> Text(tr("Cargando…"), style = m(18.sp, 600))
+            Box(Modifier.graphicsLayer { alpha = turn.alpha() }) {
+                when (w) {
+                    is WeatherUi.Ready -> DayGrid(w.data.daily.drop(1).take(6))
+                    is WeatherUi.Error -> Text(tr("Sin datos de %s.", w.place), style = m(18.sp, 600))
+                    else -> Text(tr("Cargando…"), style = m(18.sp, 600))
+                }
             }
         }
     }
-    val map = @Composable { mod: Modifier -> WorldMap(place, other, isSecond, actions, mod.graphicsLayer { alpha = turn.alpha() }) }
+    val map = @Composable { mod: Modifier -> WorldMap(place, other, isSecond, actions, mod, turn.alpha) }
     if (landscape) {
         Row(Modifier.fillMaxSize()) {
             map(Modifier.width(540.dp))
@@ -1731,18 +1767,23 @@ private fun DayGrid(days: List<DayForecast>) {
     }
 }
 
-/** Mapamundi (Natural Earth, dominio público) con una cruz en la ciudad que toca y un arco hasta la otra. */
+/**
+ * Mapamundi (Natural Earth, dominio público) con una cruz en la ciudad que toca y un arco hasta la otra.
+ * Al turnarse las ciudades el mapa se queda: la cruz viaja de una a otra y solo [fade] el nombre y LON/LAT.
+ */
 @Composable
-private fun WorldMap(place: WeatherPlace?, other: WeatherPlace?, isSecond: Boolean, actions: LauncherActions, modifier: Modifier) {
+private fun WorldMap(place: WeatherPlace?, other: WeatherPlace?, isSecond: Boolean, actions: LauncherActions, modifier: Modifier, fade: () -> Float = { 1f }) {
     val first = if (isSecond) other else place
     val second = if (isSecond) place else other
+    val crossLat by animateFloatAsState(place?.latitude?.toFloat() ?: 0f, tween(640), label = "latitud de la cruz")
+    val crossLon by animateFloatAsState(place?.longitude?.toFloat() ?: 0f, tween(640), label = "longitud de la cruz")
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("MAPAMUNDI"), style = m(17.sp, 800))
                 if (place != null) {
                     val country = place.detail.substringAfterLast(", ").takeIf { it.isNotBlank() }
-                    Text(listOfNotNull(country, place.name).joinToString(" - "), style = m(16.sp, 500, Ink.copy(alpha = 0.75f)), maxLines = 1)
+                    Text(listOfNotNull(country, place.name).joinToString(" - "), style = m(16.sp, 500, Ink.copy(alpha = 0.75f)), maxLines = 1, modifier = Modifier.graphicsLayer { alpha = fade() })
                 }
             }
             Box(Modifier.size(44.dp).clip(CircleShape).widgetClick(onClickLabel = tr("Actualizar el tiempo"), onClick = actions::refreshWeather), contentAlignment = Alignment.Center) {
@@ -1755,11 +1796,12 @@ private fun WorldMap(place: WeatherPlace?, other: WeatherPlace?, isSecond: Boole
             if (place != null) {
                 val accent = Orange
                 Canvas(Modifier.fillMaxSize()) {
-                    fun at(p: WeatherPlace) = Offset(
-                        ((p.longitude + 180.0) / 360.0 * size.width).toFloat(),
-                        ((MAP_TOP - p.latitude) / (MAP_TOP - MAP_BOTTOM) * size.height).toFloat(),
+                    fun at(lon: Double, lat: Double) = Offset(
+                        ((lon + 180.0) / 360.0 * size.width).toFloat(),
+                        ((MAP_TOP - lat) / (MAP_TOP - MAP_BOTTOM) * size.height).toFloat(),
                     )
-                    val o = at(place)
+                    fun at(p: WeatherPlace) = at(p.longitude, p.latitude)
+                    val o = at(crossLon.toDouble(), crossLat.toDouble())
                     val line = Color(0xFFFFF1E2).copy(alpha = 0.85f)
                     drawLine(line, Offset(o.x, 0f), Offset(o.x, size.height), 1.5.dp.toPx())
                     drawLine(line, Offset(0f, o.y), Offset(size.width, o.y), 1.5.dp.toPx())
@@ -1788,7 +1830,7 @@ private fun WorldMap(place: WeatherPlace?, other: WeatherPlace?, isSecond: Boole
                     Text(" ${second.name}", style = m(13.sp, 700), maxLines = 1)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("LON: %.3f   LAT: %.3f".format(locale, place.longitude, place.latitude), style = m(13.sp, 700))
+                Text("LON: %.3f   LAT: %.3f".format(locale, place.longitude, place.latitude), style = m(13.sp, 700), modifier = Modifier.graphicsLayer { alpha = fade() })
             }
         }
     }

@@ -203,7 +203,7 @@ private fun InfoRows(state: HomeState, actions: LauncherActions, nav: HomeNav) {
         when (val w = state.weather) {
             is WeatherUi.Ready -> InfoRow(weatherIcon(w.data.code, w.data.isDay), "${w.data.temperature}° · ${weatherDescription(w.data.code)}", w.data.place, onClick = actions::refreshWeather)
             WeatherUi.NotSet -> InfoRow(Icons.Rounded.WbCloudy, "Tiempo", "Elegir ciudad", onClick = nav.openSettings)
-            is WeatherUi.Loading -> InfoRow(Icons.Rounded.WbCloudy, "Cargando tiempo", w.place)
+            is WeatherUi.Loading -> InfoRow(Icons.Rounded.WbCloudy, "Cargando tiempo", w.place.ifBlank { "Buscando dónde estás…" })
             is WeatherUi.Error -> InfoRow(Icons.Rounded.WbCloudy, "Sin datos del tiempo", w.place, onClick = actions::refreshWeather)
         }
         val next = state.nextEvent

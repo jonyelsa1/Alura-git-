@@ -17,6 +17,17 @@ class LauncherPrefs private constructor(context: Context) {
 
     private val sp = context.getSharedPreferences("lanzador", Context.MODE_PRIVATE)
 
+    /** Puntuación propia de cada canción, de 0 a 5 estrellas (clave: título|artista). */
+    private val notes = context.getSharedPreferences("lanzador_notas", Context.MODE_PRIVATE)
+    private val _ratings = MutableStateFlow(notes.all.mapNotNull { (k, v) -> (v as? Int)?.let { k to it } }.toMap())
+    val ratings: StateFlow<Map<String, Int>> = _ratings.asStateFlow()
+
+    fun rate(song: String, stars: Int) {
+        val n = stars.coerceIn(0, 5)
+        notes.edit { if (n == 0) remove(song) else putInt(song, n) }
+        _ratings.value = if (n == 0) _ratings.value - song else _ratings.value + (song to n)
+    }
+
     private val _favorites = MutableStateFlow(readList(K_FAVORITES))
     val favorites: StateFlow<List<String>> = _favorites.asStateFlow()
 
