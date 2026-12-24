@@ -1,6 +1,6 @@
 # Pliegue: funciones del móvil y de la tablet
 
-Versión del móvil: **1.9** (24/12/2026). Versión de la tablet: **3.1** (24/12/2026). Imagen de todas las páginas: `hoja.png`. Cada página a tamaño real: carpeta `paginas/`.
+Versión del móvil: **1.9** (24/12/2026). Versión de la tablet: **3.2** (24/12/2026). Imagen de todas las páginas: `hoja.png`. Cada página a tamaño real: carpeta `paginas/`.
 
 Esta lista es la referencia común para las dos versiones.
 
@@ -33,7 +33,7 @@ Esta lista es la referencia común para las dos versiones.
 | 18 | Música | Puntuación propia de 0 a 5 estrellas por canción | sí | ? hecho en 3.1: menos, cinco estrellas y más, encima de la barra; la nota se guarda por título y artista; falta probarlo en la tablet |
 | 19 | Tiempo | Temperatura, sensación, máxima y mínima, humedad, viento y cielo | sí | sí |
 | 20 | Tiempo | Mapamundi con la posición, y previsión de los seis días siguientes de dos en dos | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12) |
-| 21 | Tiempo | **Segunda ciudad** opcional: se turna con la primera cada 6 segundos, empezando siempre por la primera | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12); en 3.1 el mapa y los títulos ya no se desvanecen y la cruz viaja de una ciudad a otra (sin probar en la tablet) |
+| 21 | Tiempo | **Segunda ciudad** opcional: se turna con la primera cada 6 segundos, empezando siempre por la primera | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12); en 3.1 el mapa y los títulos ya no se desvanecen y la cruz viaja de una ciudad a otra; en 3.2 también su punto (sin probar en la tablet) |
 | 22 | Widgets | Página para colocar widgets de otras apps: se elige la app y después el widget | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12) |
 | 23 | Widgets | Mantener pulsado un widget: subir, bajar, ancho o medio ancho, encoger, estirar y quitar | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12) |
 | 24 | Widgets | Widget del tiempo propio, que se adapta al tamaño y también alterna las dos ciudades | sí | sí (3.0, probado en emulador por la sesión del móvil, 24/12) |
@@ -130,3 +130,4 @@ El tiempo sale de Open-Meteo, sin cuenta ni clave.
 | 24/12/2026 | 3.1 | Tablet | Música: puntuación propia de 0 a 5 estrellas por canción |
 | 24/12/2026 | 3.1 | Tablet | Primer arranque con Android en otro idioma: el idioma se fija antes de la primera pantalla |
 | 24/12/2026 | 3.1 | Tablet | Sin ciudad todavía, Cristal, Bento y Enfoque dicen «Buscando dónde estás…» en vez de dejar el nombre vacío |
+| 24/12/2026 | 3.2 | Tablet | Mapa de Tiempo: la cruz lleva un punto que viaja con sus dos líneas de una ciudad a la otra, como en el móvil |

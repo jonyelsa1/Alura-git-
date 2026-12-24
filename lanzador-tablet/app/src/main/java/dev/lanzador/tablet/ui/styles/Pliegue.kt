@@ -1818,6 +1818,8 @@ private fun WorldMap(place: WeatherPlace?, other: WeatherPlace?, isSecond: Boole
                         drawCircle(accent, 6.dp.toPx(), at(it))
                         drawCircle(Color.White, 6.dp.toPx(), at(it), style = Stroke(2.dp.toPx()))
                     }
+                    // Punto de la cruz: viaja con las dos líneas y, quieto, rodea la ciudad que se enseña.
+                    drawCircle(Color(0xFFFFF1E2), 12.dp.toPx(), o, style = Stroke(2.5.dp.toPx()))
                 }
             }
         }
