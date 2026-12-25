@@ -1,5 +1,14 @@
 package dev.lanzador.tablet
 
+import dev.lanzador.tablet.ui.Overlay
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
+import dev.lanzador.tablet.data.decodeLaunches
+import dev.lanzador.tablet.data.encodeLaunches
+import dev.lanzador.tablet.data.quickRow
+import dev.lanzador.tablet.data.LaunchStat
 import dev.lanzador.tablet.data.I18n
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.semantics.contentDescription
@@ -604,6 +613,80 @@ class BehaviorTest {
             component = android.content.ComponentName("demo.app$i", "demo.app$i.Main"), user = android.os.Process.myUserHandle(),
             icon = bmp, glyph = bmp, foreground = null, tint = 0xFF888888.toInt(), category = -1, isSystem = false, isWorkProfile = false,
         )
+    }
+
+    @Test
+    fun cajon_filaRapida_masUsadasYUltimas() {
+        val now = 1_800_000_000_000L
+        val h = 3_600_000L
+        val day = 24 * h
+        val apps = listOf("Alfa", "Beta", "Celta", "Delta", "Eco", "Foxtrot", "Golf").mapIndexed { i, l -> app(i, l) }
+        val k = apps.associate { it.label to it.key }
+        val stats = mapOf(
+            k.getValue("Alfa") to LaunchStat(10.0, now - 14 * day), // 2,5 puntos hoy
+            k.getValue("Beta") to LaunchStat(5.0, now - day), // 4,5
+            k.getValue("Celta") to LaunchStat(1.0, now - h), // la última
+            k.getValue("Delta") to LaunchStat(3.0, now - 2 * h), // 3
+            k.getValue("Eco") to LaunchStat(20.0, now - h / 6), // la más usada, pero está en Inicio
+            k.getValue("Foxtrot") to LaunchStat(1.0, now - 3 * day),
+            "app.desinstalada/.Main#0" to LaunchStat(50.0, now),
+        )
+        val home = setOf(k.getValue("Eco"))
+        fun row(slots: Int) = quickRow(apps, stats, home, slots, now).map { it.label }
+        // Mitad (redondeando hacia arriba) para las más usadas; el resto, las últimas que no estén ya.
+        assertEquals(listOf("Beta", "Delta", "Celta", "Foxtrot"), row(4))
+        assertEquals(listOf("Beta", "Delta", "Celta"), row(3))
+        // Las de Inicio solo entran si sobran huecos; ninguna sale dos veces.
+        assertEquals(listOf("Beta", "Delta", "Alfa", "Celta", "Foxtrot", "Eco"), row(7))
+        assertEquals(emptyList<String>(), quickRow(apps, emptyMap(), home, 7, now).map { it.label })
+        // Los puntos pierden la mitad cada semana: 4 · 0,5 + 1.
+        assertEquals(3.0, LaunchStat(4.0, now).openedAt(now + LaunchStat.WEEK_MS).points, 1e-9)
+        // Lo guardado se lee igual.
+        assertEquals(stats, decodeLaunches(encodeLaunches(stats).split('\n')))
+    }
+
+    @Test
+    fun cajon_filaRapida_soloCambiaAlVolverAlLanzador() {
+        val prefs = dev.lanzador.tablet.data.LauncherPrefs.get(org.robolectric.RuntimeEnvironment.getApplication())
+        val key = "demo.nueva${System.nanoTime()}/.Main#0"
+        prefs.refreshLaunches()
+        val before = prefs.launches.value
+        prefs.recordLaunch(key, 1_800_000_000_000L)
+        assertEquals(before, prefs.launches.value)
+        prefs.refreshLaunches()
+        assertEquals(1.0, prefs.launches.value.getValue(key).points, 1e-9)
+        repeat(90) { prefs.recordLaunch("demo.relleno$it/.Main#0", 1_800_000_000_000L + it) }
+        prefs.refreshLaunches()
+        assert(prefs.launches.value.size <= LaunchStat.MAX_APPS) { "${prefs.launches.value.size} apps guardadas" }
+    }
+
+    @Test
+    fun cajon_filaRapida_noSaleAlBuscarNiSinAperturas() {
+        val apps = listOf(app(1, "Alfa"), app(2, "Beta"), app(3, "Gamma"))
+        var current by mutableStateOf(
+            state(LauncherStyle.PLIEGUE).copy(apps = apps, launches = mapOf(apps[1].key to LaunchStat(3.0, System.currentTimeMillis()))),
+        )
+        compose.setContent {
+            CompositionLocalProvider(LocalFixedTime provides LocalDateTime.of(2026, 11, 21, 10, 5)) {
+                LauncherScreen(current, Recorder(), initialOverlay = Overlay.DRAWER, backdropOverride = Backdrop.None)
+            }
+        }
+        // Beta sale en la fila y en la lista, con la raya en medio.
+        assertEquals(2, compose.onAllNodesWithText("Beta").fetchSemanticsNodes().size)
+        compose.onNodeWithTag("raya").assertExists()
+        compose.onNode(hasSetTextAction()).performTextInput("bet")
+        compose.waitForIdle()
+        assertEquals(1, compose.onAllNodesWithText("Beta").fetchSemanticsNodes().size)
+        compose.onNodeWithTag("raya").assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).performTextClearance()
+        compose.waitForIdle()
+        assertEquals(2, compose.onAllNodesWithText("Beta").fetchSemanticsNodes().size)
+        compose.onNodeWithTag("raya").assertExists()
+        // Sin nada contado no hay fila ni raya.
+        current = current.copy(launches = emptyMap())
+        compose.waitForIdle()
+        assertEquals(1, compose.onAllNodesWithText("Beta").fetchSemanticsNodes().size)
+        compose.onNodeWithTag("raya").assertDoesNotExist()
     }
 
     /** Ningún estilo debe abrir nada solo por dibujarse (el fallo de Enfoque abría el calendario). */

@@ -37,8 +37,19 @@ class LauncherPrefs private constructor(context: Context) {
     private val _hidden = MutableStateFlow(readList(K_HIDDEN).toSet())
     val hidden: StateFlow<Set<String>> = _hidden.asStateFlow()
 
-    private val _usage = MutableStateFlow(readUsage())
-    val usage: StateFlow<Map<String, Int>> = _usage.asStateFlow()
+    /** Aperturas desde el lanzador, al día en cada toque. */
+    private val _launches = MutableStateFlow(readLaunches())
+
+    /**
+     * Copia de las aperturas que solo se pone al día al volver al lanzador ([refreshLaunches]):
+     * la primera fila del cajón no cambia bajo el dedo.
+     */
+    private val _launchSnapshot = MutableStateFlow(_launches.value)
+    val launches: StateFlow<Map<String, LaunchStat>> = _launchSnapshot.asStateFlow()
+
+    fun refreshLaunches() {
+        _launchSnapshot.value = _launches.value
+    }
 
     private val _settings = MutableStateFlow(readSettings())
     val settings: StateFlow<LauncherSettings> = _settings.asStateFlow()
@@ -92,11 +103,16 @@ class LauncherPrefs private constructor(context: Context) {
         sp.edit { putString(K_HIDDEN, next.joinToString("\n")) }
     }
 
-    fun recordLaunch(key: String) {
-        val next = _usage.value.toMutableMap()
-        next[key] = (next[key] ?: 0) + 1
-        _usage.value = next
-        sp.edit { putString(K_USAGE, next.entries.joinToString("\n") { "${it.key}\t${it.value}" }) }
+    fun recordLaunch(key: String, now: Long = System.currentTimeMillis()) {
+        val next = _launches.value.toMutableMap()
+        next[key] = (next[key] ?: LaunchStat(0.0, now)).openedAt(now)
+        val kept = if (next.size <= LaunchStat.MAX_APPS) next
+        else next.entries.sortedByDescending { it.value.scoreAt(now) }.take(LaunchStat.MAX_APPS).associate { it.key to it.value }
+        _launches.value = kept
+        sp.edit {
+            putString(K_LAUNCHES, encodeLaunches(kept))
+            remove(K_USAGE_OLD)
+        }
     }
 
     init {
@@ -180,11 +196,7 @@ class LauncherPrefs private constructor(context: Context) {
     private fun readList(key: String): List<String> =
         sp.getString(key, null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
 
-    private fun readUsage(): Map<String, Int> =
-        readList(K_USAGE).mapNotNull { line ->
-            val tab = line.lastIndexOf('\t')
-            if (tab <= 0) null else line.substring(0, tab) to (line.substring(tab + 1).toIntOrNull() ?: 0)
-        }.toMap()
+    private fun readLaunches(): Map<String, LaunchStat> = decodeLaunches(readList(K_LAUNCHES))
 
     private fun readTasks(): List<TaskItem> =
         readList(K_TASKS).mapNotNull { line ->
@@ -231,7 +243,10 @@ class LauncherPrefs private constructor(context: Context) {
         private const val K_FAVORITES = "favorites"
         private const val K_DOCK = "dock"
         private const val K_HIDDEN = "hidden"
-        private const val K_USAGE = "usage"
+        private const val K_LAUNCHES = "launches"
+
+        /** Recuento de las versiones anteriores a la 3.3 (sin fechas); se borra en la primera apertura. */
+        private const val K_USAGE_OLD = "usage"
         private const val K_TASKS = "tasks"
 
         private val FAVORITE_CANDIDATES = listOf(

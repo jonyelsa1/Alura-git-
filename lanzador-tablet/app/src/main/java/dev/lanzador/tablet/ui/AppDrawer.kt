@@ -1,6 +1,8 @@
 package dev.lanzador.tablet.ui
 
-import dev.lanzador.tablet.data.I18n
+import androidx.compose.ui.platform.testTag
+import dev.lanzador.tablet.data.quickRow
+import androidx.compose.foundation.layout.BoxWithConstraints
 import dev.lanzador.tablet.data.tr
 import dev.lanzador.tablet.ui.theme.LocalPliegueAccent
 import dev.lanzador.tablet.ui.theme.pliegueGradient
@@ -146,8 +148,9 @@ enum class AppTag(private val es: String) {
 sealed interface DrawerItem {
     val key: String
 
-    data class Header(val title: String) : DrawerItem {
-        override val key get() = "h:$title"
+    /** Raya fina bajo la primera fila. */
+    data object Line : DrawerItem {
+        override val key get() = "linea"
     }
 
     data class App(val app: AppEntry, val section: String) : DrawerItem {
@@ -155,12 +158,12 @@ sealed interface DrawerItem {
     }
 }
 
-fun buildDrawerItems(apps: List<AppEntry>, frequent: List<AppEntry>): List<DrawerItem> {
-    val items = ArrayList<DrawerItem>(apps.size + frequent.size + 2)
-    if (frequent.isNotEmpty()) {
-        items += DrawerItem.Header("Frecuentes")
-        frequent.forEach { items += DrawerItem.App(it, "frecuentes") }
-        items += DrawerItem.Header("Todas · A–Z")
+/** [quick] es la primera fila (más usadas y últimas abiertas); sin ella no hay fila ni raya. */
+fun buildDrawerItems(apps: List<AppEntry>, quick: List<AppEntry>): List<DrawerItem> {
+    val items = ArrayList<DrawerItem>(apps.size + quick.size + 1)
+    if (quick.isNotEmpty()) {
+        quick.forEach { items += DrawerItem.App(it, "fila") }
+        items += DrawerItem.Line
     }
     apps.forEach { items += DrawerItem.App(it, sectionOf(it.label)) }
     return items
@@ -257,7 +260,7 @@ fun AppDrawer(
                 Box(Modifier.weight(1f).nestedScroll(pullToClose)) {
                     if (query.isBlank()) {
                         val apps = if (tag == AppTag.ALL) state.apps else state.apps.filter { tag.matches(it, state.favoriteKeys) }
-                        AllApps(state, actions, apps, if (tag == AppTag.ALL) state.frequent else emptyList(), initialLetter, close)
+                        AllApps(state, actions, apps, showRow = tag == AppTag.ALL, initialLetter, close)
                     } else {
                         Results(state, actions, results, query, close)
                     }
@@ -397,22 +400,39 @@ private fun DrawerTile(state: HomeState, actions: LauncherActions, app: AppEntry
     }
 }
 
-private fun columnsFor(style: LauncherStyle) =
-    if (style == LauncherStyle.ENFOQUE) GridCells.Adaptive(280.dp) else GridCells.Adaptive(if (style == LauncherStyle.EXPRESIVO) 124.dp else 112.dp)
+private fun cellWidth(style: LauncherStyle) = when (style) {
+    LauncherStyle.ENFOQUE -> 280.dp
+    LauncherStyle.EXPRESIVO -> 124.dp
+    else -> 112.dp
+}
+
+private fun columnsFor(style: LauncherStyle) = GridCells.Adaptive(cellWidth(style))
+
+/** Ancho del índice A-Z junto a la rejilla. */
+private val RAIL_WIDTH = 40.dp
 
 @Composable
 private fun AllApps(
     state: HomeState,
     actions: LauncherActions,
     apps: List<AppEntry>,
-    frequent: List<AppEntry>,
+    showRow: Boolean,
     initialLetter: String?,
     onLaunched: () -> Unit,
-) {
+) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val style = state.style
     val scheme = MaterialTheme.colorScheme
-    val items = remember(apps, frequent) { buildDrawerItems(apps, frequent) }
     val letters = remember(apps) { apps.map { sectionOf(it.label) }.distinct() }
+    val rail = letters.size > 3
+    // Tantos huecos como columnas tiene la rejilla (la misma cuenta que GridCells.Adaptive).
+    val density = LocalDensity.current
+    val slots = if (!showRow) 0 else with(density) {
+        maxOf(1, (constraints.maxWidth - if (rail) RAIL_WIDTH.roundToPx() else 0) / cellWidth(style).roundToPx())
+    }
+    val home = remember(state.favoriteKeys, state.dockKeys) { state.favoriteKeys + state.dockKeys }
+    // Se calcula con las aperturas de cuando se volvió al lanzador, no con las de ahora mismo.
+    val quick = remember(state.apps, state.launches, home, slots) { quickRow(state.apps, state.launches, home, slots, System.currentTimeMillis()) }
+    val items = remember(apps, quick) { buildDrawerItems(apps, quick) }
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     fun indexOf(letter: String) = items.indexOfFirst { it is DrawerItem.App && it.section == letter }
@@ -428,7 +448,7 @@ private fun AllApps(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(if (state.loadingApps) tr("Cargando apps…") else tr("No hay apps con esta etiqueta"), style = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurfaceVariant))
         }
-        return
+        return@BoxWithConstraints
     }
 
     Row(Modifier.fillMaxSize()) {
@@ -441,20 +461,19 @@ private fun AllApps(
             items(
                 items = items,
                 key = { it.key },
-                span = { if (it is DrawerItem.Header) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
-                contentType = { if (it is DrawerItem.Header) 0 else 1 },
+                span = { if (it is DrawerItem.Line) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+                contentType = { if (it is DrawerItem.Line) 0 else 1 },
             ) { item ->
                 when (item) {
-                    is DrawerItem.Header -> Text(
-                        tr(item.title).uppercase(I18n.locale),
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp, color = scheme.onSurfaceVariant),
-                        modifier = Modifier.padding(start = 12.dp, top = 18.dp, bottom = 4.dp),
+                    DrawerItem.Line -> Box(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).height(1.dp)
+                            .background(scheme.onSurfaceVariant.copy(alpha = 0.35f)).testTag("raya"),
                     )
                     is DrawerItem.App -> DrawerTile(state, actions, item.app, items.indexOf(item), onLaunched)
                 }
             }
         }
-        if (letters.size > 3) {
+        if (rail) {
             val (idle, active) = when (style) {
                 LauncherStyle.ENFOQUE -> Color(0xFF4A4A4A) to Color(0xFFE5302A)
                 LauncherStyle.EXPRESIVO -> Color(0xFF7A7287) to Color(0xFF6F43E0)
@@ -464,7 +483,7 @@ private fun AllApps(
             }
             LetterRail(
                 letters,
-                Modifier.width(40.dp).fillMaxHeight().padding(vertical = 10.dp),
+                Modifier.width(RAIL_WIDTH).fillMaxHeight().padding(vertical = 10.dp),
                 idle = idle, active = active,
                 style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
                 onPick = { l -> val i = indexOf(l); if (i >= 0) scope.launch { grid.scrollToItem(i) } },

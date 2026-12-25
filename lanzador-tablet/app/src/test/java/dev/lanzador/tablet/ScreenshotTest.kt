@@ -225,6 +225,17 @@ class ScreenshotTest {
         return list.groupBy { java.time.Instant.ofEpochMilli(it.begin).atZone(zone).toLocalDate() }
     }
 
+    /** Aperturas de muestra: diez apps fuera de Inicio y Claude, que está en Inicio y no entra en la fila. */
+    private fun sampleLaunches(key: (String) -> String): Map<String, dev.lanzador.tablet.data.LaunchStat> {
+        val now = System.currentTimeMillis()
+        val h = 3_600_000L
+        return listOf(
+            "Duolingo" to (9.0 to 20), "Spotify" to (6.0 to 2), "Kindle" to (7.0 to 30), "Drive" to (5.0 to 50), "Traductor" to (2.0 to 1),
+            "Keep" to (1.0 to 3), "Zoom" to (1.0 to 5), "Calculadora" to (1.0 to 26), "Radio" to (1.0 to 40), "Contactos" to (1.0 to 60),
+            "Claude" to (12.0 to 0),
+        ).associate { (label, pa) -> key(label) to dev.lanzador.tablet.data.LaunchStat(pa.first, now - pa.second * h) }
+    }
+
     private fun sampleState(style: LauncherStyle): HomeState {
         val collator = Collator.getInstance(Locale("es", "ES"))
         val apps = APPS.mapIndexed { i, (label, color, cat) -> fakeApp(i, label, color, cat) }.sortedWith { a, b -> collator.compare(a.label, b.label) }
@@ -235,7 +246,7 @@ class ScreenshotTest {
             favoriteKeys = listOf("Teléfono", "Chrome", "Claude", "JW Library", "Temporizador", "Fotos", "YouTube", "WhatsApp", "Ajustes", "Mapas", "Calendario").map(key),
             dockKeys = listOf("WhatsApp", "Gmail", "Calendario", "Cámara", "Notas", "Música").map(key),
             hiddenKeys = emptySet(),
-            usage = mapOf(key("Claude") to 9, key("Chrome") to 7, key("JW Library") to 5, key("YouTube") to 3, key("Temporizador") to 3, key("WhatsApp") to 2),
+            launches = sampleLaunches(key),
             settings = LauncherSettings(style = style, weatherPlace = WeatherPlace("Madrid", "Comunidad de Madrid, España", 40.4, -3.7), firstRunDone = true, userName = "Alex García", secondPlace = WeatherPlace("Lima", "Lima, Perú", -12.05, -77.04)),
             style = style,
             weather = WeatherUi.Ready(

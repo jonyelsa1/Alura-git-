@@ -18,7 +18,7 @@ fun LauncherRoot(vm: LauncherViewModel) {
     val favorites by vm.prefs.favorites.collectAsStateWithLifecycle()
     val dock by vm.prefs.dock.collectAsStateWithLifecycle()
     val hidden by vm.prefs.hidden.collectAsStateWithLifecycle()
-    val usage by vm.prefs.usage.collectAsStateWithLifecycle()
+    val launches by vm.prefs.launches.collectAsStateWithLifecycle()
     val settings by vm.prefs.settings.collectAsStateWithLifecycle()
     val tasks by vm.prefs.tasks.collectAsStateWithLifecycle()
     val timer by vm.prefs.timer.collectAsStateWithLifecycle()
@@ -47,7 +47,7 @@ fun LauncherRoot(vm: LauncherViewModel) {
         favoriteKeys = favorites,
         dockKeys = dock,
         hiddenKeys = hidden,
-        usage = usage,
+        launches = launches,
         settings = settings,
         style = settings.effectiveStyle(today),
         weather = weather,

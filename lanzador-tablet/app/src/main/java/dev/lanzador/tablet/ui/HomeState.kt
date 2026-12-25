@@ -25,7 +25,8 @@ data class HomeState(
     val apps: List<AppEntry> = emptyList(),
     val favorites: List<AppEntry> = emptyList(),
     val dock: List<AppEntry> = emptyList(),
-    val frequent: List<AppEntry> = emptyList(),
+    /** Aperturas desde el lanzador, tal como estaban al volver a él (primera fila del cajón). */
+    val launches: Map<String, dev.lanzador.tablet.data.LaunchStat> = emptyMap(),
     val hidden: List<AppEntry> = emptyList(),
     val favoriteKeys: Set<String> = emptySet(),
     val dockKeys: Set<String> = emptySet(),
@@ -72,7 +73,7 @@ fun buildHomeState(
     favoriteKeys: List<String>,
     dockKeys: List<String>,
     hiddenKeys: Set<String>,
-    usage: Map<String, Int>,
+    launches: Map<String, dev.lanzador.tablet.data.LaunchStat>,
     settings: LauncherSettings,
     style: LauncherStyle,
     weather: WeatherUi,
@@ -97,16 +98,11 @@ fun buildHomeState(
 ): HomeState {
     val byKey = apps.associateBy { it.key }
     val visible = apps.filter { it.key !in hiddenKeys }
-    val frequent = usage.entries
-        .filter { it.value >= 2 && it.key !in hiddenKeys }
-        .sortedByDescending { it.value }
-        .mapNotNull { byKey[it.key] }
-        .take(6)
     return HomeState(
         apps = visible,
         favorites = favoriteKeys.mapNotNull { byKey[it] },
         dock = dockKeys.mapNotNull { byKey[it] },
-        frequent = frequent,
+        launches = launches,
         hidden = apps.filter { it.key in hiddenKeys },
         favoriteKeys = favoriteKeys.toSet(),
         dockKeys = dockKeys.toSet(),

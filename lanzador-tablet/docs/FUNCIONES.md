@@ -1,6 +1,6 @@
 # Pliegue: funciones del móvil y de la tablet
 
-Versión del móvil: **1.9** (24/12/2026). Versión de la tablet: **3.2** (24/12/2026). Imagen de todas las páginas: `hoja.png`. Cada página a tamaño real: carpeta `paginas/`.
+Versión del móvil: **1.9** (24/12/2026). Versión de la tablet: **3.3** (25/12/2026). Imagen de todas las páginas: `hoja.png`. Cada página a tamaño real: carpeta `paginas/`.
 
 Esta lista es la referencia común para las dos versiones.
 
@@ -42,6 +42,7 @@ Esta lista es la referencia común para las dos versiones.
 | 27 | Ajustes | Siete idiomas: inglés, indonesio, español, portugués, italiano, francés y alemán | sí | ? hecho en Pliegue, cajón, ajustes y avisos; en 3.1 el idioma se fija antes de la primera pantalla; falta probarlo en la tablet. Cristal, Expresivo, Bento y Enfoque se quedan en español por decisión del usuario (24/12/2026) |
 | 28 | Gestos | Desde abajo: inicio. Desde abajo y dejando el dedo quieto: recientes. Desde un lado: atrás | sí | no: la tablet conserva los botones de Android |
 | 29 | Gestos | Aviso para recuperar los botones si no hay ni botones ni gestos | parcial: hecho, pero nunca visto en un móvil real | no: la tablet conserva los botones de Android |
+| 30 | Apps | Primera fila de todas las apps: la primera mitad, las más usadas (puntos que pierden la mitad cada semana); el resto, las últimas abiertas. Las de Inicio solo si sobran huecos. Debajo una raya; no sale al buscar ni al elegir app para un cuadro | sí (2.0, según la sesión del móvil) | ? hecho en 3.3 en el cajón de todos los estilos, con tantos huecos como columnas (10 en Pliegue en horizontal); se pone al día al volver al lanzador; falta probarlo en la tablet |
 
 ## Revisión de la tablet desde el ordenador (24/12/2026)
 
@@ -133,3 +134,4 @@ El tiempo sale de Open-Meteo, sin cuenta ni clave.
 | 24/12/2026 | 3.1 | Tablet | Primer arranque con Android en otro idioma: el idioma se fija antes de la primera pantalla |
 | 24/12/2026 | 3.1 | Tablet | Sin ciudad todavía, Cristal, Bento y Enfoque dicen «Buscando dónde estás…» en vez de dejar el nombre vacío |
 | 24/12/2026 | 3.2 | Tablet | Mapa de Tiempo: la cruz lleva un punto que viaja con sus dos líneas de una ciudad a la otra, como en el móvil |
+| 25/12/2026 | 3.3 | Tablet | Cajón de apps: primera fila con las más usadas y las últimas abiertas, en lugar de la sección «Frecuentes» |

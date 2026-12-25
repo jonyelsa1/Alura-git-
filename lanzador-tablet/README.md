@@ -32,7 +32,7 @@ Cada estilo cambia también el cajón de apps, los menús y los ajustes.
 
 | Gesto | Qué hace |
 | --- | --- |
-| Deslizar hacia arriba | Todas las apps (con etiquetas por categoría, frecuentes y búsqueda) |
+| Deslizar hacia arriba | Todas las apps (primera fila con las más usadas y las últimas abiertas, etiquetas por categoría y búsqueda) |
 | Deslizar hacia abajo | Notificaciones |
 | Mantener pulsado el fondo o un widget | Selector de estilo |
 | Mantener pulsada una app | Accesos directos, favoritos, dock, orden, información, ocultar, desinstalar |

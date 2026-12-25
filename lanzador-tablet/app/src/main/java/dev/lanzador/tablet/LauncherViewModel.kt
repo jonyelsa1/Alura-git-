@@ -178,6 +178,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun onResume() {
         _today.value = LocalDate.now()
+        prefs.refreshLaunches()
         FocusTimer.sync(app)
         refreshAlarm()
         refreshWeather(force = false)
